@@ -473,3 +473,5 @@ async function getSummary(_device, { room_id }) {
     .sort((a, b) => a.seat - b.seat)
   return { winner: room.winner, roster }
 }
+
+// redeploy: pick up FIREBASE_SERVICE_ACCOUNT env var
