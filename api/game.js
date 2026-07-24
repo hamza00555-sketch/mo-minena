@@ -1,14 +1,22 @@
 // =============================================================================
-// Cloud Function «game» — منطق اللعبة الموثوق (server-authoritative)
-// كل عمليات التعديل والحسابات السرية تجري هنا بصلاحيات المشرف (Admin SDK)،
+// Vercel Serverless Function — خادم لعبة «مو مننا» الموثوق
+// كل المنطق السري والحسابات تجري هنا بمفتاح خدمة Firebase (Admin SDK)،
 // فلا يحصل أي جهاز (ولا المضيف) على أدوار بقية اللاعبين.
-// هوية اللاعب = uid المصادقة المجهولة (غير قابلة للانتحال).
+// هوية اللاعب = رمز جهاز سرّي يُرسله العميل ويُخزَّن فقط في مستندات مقفلة.
 // =============================================================================
-import { onCall, HttpsError } from 'firebase-functions/v2/https'
-import { initializeApp } from 'firebase-admin/app'
+import { initializeApp, getApps, cert } from 'firebase-admin/app'
 import { getFirestore, FieldValue } from 'firebase-admin/firestore'
+import { readFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 
-initializeApp()
+// ---- تهيئة Admin SDK (مرة واحدة) ------------------------------------------
+function loadServiceAccount() {
+  if (process.env.FIREBASE_SERVICE_ACCOUNT) return JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
+  // احتياطي: ملف مرفق بجانب الدالة (لا يُرفع إلى git)
+  const url = new URL('./_sa.json', import.meta.url)
+  return JSON.parse(readFileSync(url, 'utf8'))
+}
+if (!getApps().length) initializeApp({ credential: cert(loadServiceAccount()) })
 const db = getFirestore()
 
 // ---- محرّك اللعبة (نسخة موازية لـ src/game/engine.ts) ----------------------
@@ -21,7 +29,6 @@ const ROLES = {
   neutral: { team: 'neutral', night: 'none', order: 50 },
   citizen: { team: 'menna', night: 'none', order: 99 },
 }
-
 function mulberry32(seed) {
   let a = seed >>> 0
   return () => {
@@ -84,86 +91,105 @@ function randomCode() {
   for (let i = 0; i < 5; i++) s += chars[Math.floor(Math.random() * chars.length)]
   return s
 }
-
 async function uniqueCode() {
   for (let i = 0; i < 8; i++) {
     const code = randomCode()
-    const snap = await roomRef(code).get()
-    if (!snap.exists) return code
+    if (!(await roomRef(code).get()).exists) return code
   }
-  throw new HttpsError('internal', 'تعذّر توليد رمز غرفة فريد.')
+  throw new Err('تعذّر توليد رمز غرفة فريد.')
 }
+class Err extends Error {}
 
 async function getRoom(code) {
   const snap = await roomRef(code).get()
-  if (!snap.exists) throw new HttpsError('not-found', 'لا توجد غرفة بهذا الرمز.')
+  if (!snap.exists) throw new Err('لا توجد غرفة بهذا الرمز.')
   return snap.data()
 }
-
-async function requireHost(code, uid) {
-  const p = await playersCol(code).doc(uid).get()
-  if (!p.exists || !p.data().is_host) throw new HttpsError('permission-denied', 'هذه العملية للمضيف فقط.')
-  return p.data()
+// يعثر على اللاعب عبر رمز جهازه السرّي
+async function playerByDevice(code, device) {
+  const q = await secretsCol(code).where('device_id', '==', device).limit(1).get()
+  if (q.empty) return null
+  const secret = q.docs[0]
+  const playerId = secret.id
+  const p = await playersCol(code).doc(playerId).get()
+  if (!p.exists) return null
+  return { playerId, secret: secret.data(), player: p.data() }
 }
-
+async function requireHost(code, device) {
+  const me = await playerByDevice(code, device)
+  if (!me || !me.player.is_host) throw new Err('هذه العملية للمضيف فقط.')
+  return me
+}
 async function deleteAll(colRef) {
   const snap = await colRef.get()
+  if (!snap.size) return
   const batch = db.batch()
   snap.docs.forEach((d) => batch.delete(d.ref))
-  if (snap.size) await batch.commit()
+  await batch.commit()
 }
-
 async function resetActed(code) {
   const snap = await playersCol(code).get()
+  if (!snap.size) return
   const batch = db.batch()
   snap.docs.forEach((d) => batch.update(d.ref, { acted: false }))
-  if (snap.size) await batch.commit()
+  await batch.commit()
 }
 
 // =============================================================================
-// الدالة القابلة للاستدعاء
+// المعالج (Vercel handler)
 // =============================================================================
-export const game = onCall({ region: 'us-central1' }, async (request) => {
-  const uid = request.auth?.uid
-  if (!uid) throw new HttpsError('unauthenticated', 'يلزم تسجيل الدخول.')
-  const { action, ...p } = request.data ?? {}
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Headers', 'content-type')
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+  if (req.method === 'OPTIONS') return res.status(200).end()
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' })
 
-  switch (action) {
-    case 'create_room':
-      return createRoom(uid, p)
-    case 'join_room':
-      return joinRoom(uid, p)
-    case 'get_me':
-      return getMe(uid, p)
-    case 'update_settings':
-      return updateSettings(uid, p)
-    case 'start_game':
-      return startGame(uid, p)
-    case 'begin_night':
-      return beginNight(uid, p)
-    case 'night_action':
-      return nightAction(uid, p)
-    case 'resolve_night':
-      return resolveNight(uid, p)
-    case 'begin_vote':
-      return beginVote(uid, p)
-    case 'cast_vote':
-      return castVote(uid, p)
-    case 'resolve_vote':
-      return resolveVote(uid, p)
-    case 'next_round':
-      return nextRound(uid, p)
-    case 'get_summary':
-      return getSummary(uid, p)
-    default:
-      throw new HttpsError('invalid-argument', 'إجراء غير معروف: ' + action)
+  let body = req.body
+  if (typeof body === 'string') {
+    try {
+      body = JSON.parse(body)
+    } catch {
+      body = {}
+    }
   }
-})
+  const { action, device, ...p } = body ?? {}
+  if (!device) return res.status(400).json({ error: 'رمز الجهاز مطلوب.' })
+
+  try {
+    const out = await route(action, device, p)
+    return res.status(200).json(out)
+  } catch (e) {
+    const msg = e instanceof Err ? e.message : (e?.message ?? 'خطأ غير متوقع')
+    return res.status(e instanceof Err ? 400 : 500).json({ error: msg })
+  }
+}
+
+// يسمح باستدعاء المنطق من الاختبارات المحلية أيضًا
+export async function route(action, device, p) {
+  switch (action) {
+    case 'create_room': return createRoom(device, p)
+    case 'join_room': return joinRoom(device, p)
+    case 'get_state': return getState(device, p)
+    case 'update_settings': return updateSettings(device, p)
+    case 'start_game': return startGame(device, p)
+    case 'begin_night': return beginNight(device, p)
+    case 'night_action': return nightAction(device, p)
+    case 'resolve_night': return resolveNight(device, p)
+    case 'begin_vote': return beginVote(device, p)
+    case 'cast_vote': return castVote(device, p)
+    case 'resolve_vote': return resolveVote(device, p)
+    case 'next_round': return nextRound(device, p)
+    case 'get_summary': return getSummary(device, p)
+    default: throw new Err('إجراء غير معروف: ' + action)
+  }
+}
 
 // ---- إنشاء غرفة -----------------------------------------------------------
-async function createRoom(uid, { name, settings, theme }) {
-  if (!name) throw new HttpsError('invalid-argument', 'الاسم مطلوب.')
+async function createRoom(device, { name, settings, theme }) {
+  if (!name) throw new Err('الاسم مطلوب.')
   const code = await uniqueCode()
+  const playerId = randomUUID()
   await roomRef(code).set({
     code,
     status: 'lobby',
@@ -175,56 +201,53 @@ async function createRoom(uid, { name, settings, theme }) {
     winner: null,
     createdAt: FieldValue.serverTimestamp(),
   })
-  await playersCol(code).doc(uid).set({
-    name,
-    alive: true,
-    is_host: true,
-    seat: 0,
-    acted: false,
-    joinedAt: FieldValue.serverTimestamp(),
-  })
-  await secretsCol(code).doc(uid).set({ role: null, team: null, private_log: [] })
-  return { room_id: code, code, player_id: uid }
+  await playersCol(code).doc(playerId).set({ name, alive: true, is_host: true, seat: 0, acted: false })
+  await secretsCol(code).doc(playerId).set({ device_id: device, role: null, team: null, private_log: [] })
+  return { room_id: code, code, player_id: playerId }
 }
 
 // ---- الانضمام لغرفة -------------------------------------------------------
-async function joinRoom(uid, { code, name }) {
-  if (!code || !name) throw new HttpsError('invalid-argument', 'البيانات ناقصة.')
+async function joinRoom(device, { code, name }) {
+  if (!code || !name) throw new Err('البيانات ناقصة.')
   const c = String(code).toUpperCase()
   const room = await getRoom(c)
-  const existing = await playersCol(c).doc(uid).get()
-  if (existing.exists) return { room_id: c, player_id: uid }
-  if (room.status !== 'lobby') throw new HttpsError('failed-precondition', 'بدأت اللعبة بالفعل، لا يمكن الانضمام.')
-  const count = (await playersCol(c).get()).size
-  await playersCol(c).doc(uid).set({
-    name,
-    alive: true,
-    is_host: false,
-    seat: count,
-    acted: false,
-    joinedAt: FieldValue.serverTimestamp(),
-  })
-  await secretsCol(c).doc(uid).set({ role: null, team: null, private_log: [] })
-  return { room_id: c, player_id: uid }
+  const existing = await playerByDevice(c, device)
+  if (existing) return { room_id: c, player_id: existing.playerId }
+  if (room.status !== 'lobby') throw new Err('بدأت اللعبة بالفعل، لا يمكن الانضمام.')
+  const seat = (await playersCol(c).get()).size
+  const playerId = randomUUID()
+  await playersCol(c).doc(playerId).set({ name, alive: true, is_host: false, seat, acted: false })
+  await secretsCol(c).doc(playerId).set({ device_id: device, role: null, team: null, private_log: [] })
+  return { room_id: c, player_id: playerId }
 }
 
-// ---- بيانات اللاعب الخاصة --------------------------------------------------
-async function getMe(uid, { room_id }) {
-  const [ps, ss] = await Promise.all([playersCol(room_id).doc(uid).get(), secretsCol(room_id).doc(uid).get()])
-  if (!ps.exists) throw new HttpsError('not-found', 'لست منضمًّا لهذه الغرفة.')
-  const player = ps.data()
-  const secret = ss.exists ? ss.data() : { role: null, team: null, private_log: [] }
+// ---- الحالة المجمّعة (للمزامنة بالاستطلاع) --------------------------------
+async function getState(device, { room_id }) {
+  const roomSnap = await roomRef(room_id).get()
+  if (!roomSnap.exists) return { room: null, players: [], me: null }
+  const room = { id: roomSnap.id, ...roomSnap.data() }
+  delete room.createdAt
 
+  const playersSnap = await playersCol(room_id).orderBy('seat').get()
+  const players = playersSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+
+  const me = await meInfo(room_id, device)
+  return { room, players, me }
+}
+
+async function meInfo(code, device) {
+  const found = await playerByDevice(code, device)
+  if (!found) return null
+  const { playerId, secret, player } = found
   let allies = []
   if (secret.team === 'mo_menna') {
-    const mates = await secretsCol(room_id).where('team', '==', 'mo_menna').get()
-    const ids = mates.docs.map((d) => d.id).filter((id) => id !== uid)
-    const names = await Promise.all(ids.map((id) => playersCol(room_id).doc(id).get()))
+    const mates = await secretsCol(code).where('team', '==', 'mo_menna').get()
+    const ids = mates.docs.map((d) => d.id).filter((id) => id !== playerId)
+    const names = await Promise.all(ids.map((id) => playersCol(code).doc(id).get()))
     allies = names.filter((n) => n.exists).map((n) => ({ id: n.id, name: n.data().name }))
   }
-
   return {
-    player_id: uid,
+    player_id: playerId,
     is_host: player.is_host,
     name: player.name,
     alive: player.alive,
@@ -236,10 +259,10 @@ async function getMe(uid, { room_id }) {
 }
 
 // ---- تعديل الإعدادات (المضيف) ---------------------------------------------
-async function updateSettings(uid, { room_id, settings, theme }) {
-  await requireHost(room_id, uid)
+async function updateSettings(device, { room_id, settings, theme }) {
+  await requireHost(room_id, device)
   const room = await getRoom(room_id)
-  if (room.status !== 'lobby') throw new HttpsError('failed-precondition', 'لا يمكن تعديل الإعدادات بعد البدء.')
+  if (room.status !== 'lobby') throw new Err('لا يمكن تعديل الإعدادات بعد البدء.')
   const patch = {}
   if (settings) patch.settings = settings
   if (theme) patch.theme = theme
@@ -248,12 +271,12 @@ async function updateSettings(uid, { room_id, settings, theme }) {
 }
 
 // ---- بدء اللعبة: توزيع الأدوار سرًّا --------------------------------------
-async function startGame(uid, { room_id }) {
-  await requireHost(room_id, uid)
+async function startGame(device, { room_id }) {
+  await requireHost(room_id, device)
   const room = await getRoom(room_id)
-  if (room.status !== 'lobby') throw new HttpsError('failed-precondition', 'اللعبة بدأت بالفعل.')
+  if (room.status !== 'lobby') throw new Err('اللعبة بدأت بالفعل.')
   const playersSnap = await playersCol(room_id).orderBy('seat').get()
-  if (playersSnap.size < 4) throw new HttpsError('failed-precondition', 'يلزم 4 لاعبين على الأقل.')
+  if (playersSnap.size < 4) throw new Err('يلزم 4 لاعبين على الأقل.')
 
   const s = room.settings ?? {}
   const bag = buildRoleBag(playersSnap.size, s.moMennaCount ?? 1, s.specialRoles ?? [])
@@ -265,7 +288,7 @@ async function startGame(uid, { room_id }) {
   const batch = db.batch()
   ids.forEach((id, i) => {
     const role = roles[i]
-    batch.set(secretsCol(room_id).doc(id), { role, team: ROLES[role].team, private_log: [] })
+    batch.update(secretsCol(room_id).doc(id), { role, team: ROLES[role].team, private_log: [] })
     batch.update(playersCol(room_id).doc(id), { alive: true, acted: false })
   })
   batch.update(roomRef(room_id), { status: 'playing', phase: 'role_reveal', round: 1, winner: null, state: {} })
@@ -273,44 +296,37 @@ async function startGame(uid, { room_id }) {
   return { ok: true }
 }
 
-// ---- بدء الليل ------------------------------------------------------------
-async function beginNight(uid, { room_id }) {
-  await requireHost(room_id, uid)
+async function beginNight(device, { room_id }) {
+  await requireHost(room_id, device)
   await resetActed(room_id)
   await roomRef(room_id).update({ phase: 'night' })
   return { ok: true }
 }
 
 // ---- إرسال حركة ليلية ------------------------------------------------------
-async function nightAction(uid, { room_id, type, target_id }) {
-  const [ps, ss, room] = await Promise.all([
-    playersCol(room_id).doc(uid).get(),
-    secretsCol(room_id).doc(uid).get(),
-    getRoom(room_id),
-  ])
-  if (!ps.exists) throw new HttpsError('not-found', 'لست في هذه الغرفة.')
-  if (!ps.data().alive) throw new HttpsError('failed-precondition', 'اللاعبون الخارجون لا يتحركون.')
-  if (room.phase !== 'night') throw new HttpsError('failed-precondition', 'ليست مرحلة ليل.')
-  const role = ss.data()?.role
-  const ability = ROLES[role]?.night
-  if (!ability || ability === 'none') throw new HttpsError('permission-denied', 'لا تملك قدرة ليلية.')
-  if (type !== ability) throw new HttpsError('invalid-argument', 'نوع الحركة لا يطابق قدرتك.')
-
-  await actionsCol(room_id).doc(uid).set({ type, target_id: target_id ?? null, round: room.round })
-  await playersCol(room_id).doc(uid).update({ acted: true })
+async function nightAction(device, { room_id, type, target_id }) {
+  const me = await playerByDevice(room_id, device)
+  if (!me) throw new Err('لست في هذه الغرفة.')
+  if (!me.player.alive) throw new Err('اللاعبون الخارجون لا يتحركون.')
+  const room = await getRoom(room_id)
+  if (room.phase !== 'night') throw new Err('ليست مرحلة ليل.')
+  const ability = ROLES[me.secret.role]?.night
+  if (!ability || ability === 'none') throw new Err('لا تملك قدرة ليلية.')
+  if (type !== ability) throw new Err('نوع الحركة لا يطابق قدرتك.')
+  await actionsCol(room_id).doc(me.playerId).set({ type, target_id: target_id ?? null, round: room.round })
+  await playersCol(room_id).doc(me.playerId).update({ acted: true })
   return { ok: true }
 }
 
 // ---- حلّ الليل (المضيف) ----------------------------------------------------
-async function resolveNight(uid, { room_id }) {
-  await requireHost(room_id, uid)
+async function resolveNight(device, { room_id }) {
+  await requireHost(room_id, device)
   const room = await getRoom(room_id)
   const [secretsSnap, playersSnap, actionsSnap] = await Promise.all([
     secretsCol(room_id).get(),
     playersCol(room_id).get(),
     actionsCol(room_id).where('round', '==', room.round).get(),
   ])
-
   const players = new Map(playersSnap.docs.map((d) => [d.id, d.data()]))
   const secrets = new Map(secretsSnap.docs.map((d) => [d.id, d.data()]))
   const actions = actionsSnap.docs.map((d) => ({ actor_id: d.id, ...d.data() }))
@@ -326,8 +342,6 @@ async function resolveNight(uid, { room_id }) {
   if (killTarget && !protectedIds.has(killTarget)) killed.push(killTarget)
 
   const batch = db.batch()
-
-  // نتائج التحقيق (سجل خاص)
   for (const a of actions) {
     if (a.type === 'investigate' && a.target_id) {
       const t = secrets.get(a.target_id)
@@ -343,7 +357,6 @@ async function resolveNight(uid, { room_id }) {
       batch.update(secretsCol(room_id).doc(a.actor_id), { private_log: log })
     }
   }
-
   if (killed.length === 0) announcements.push('مرّت الليلة بسلام، لم يُستبعد أحد.')
   else {
     const names = killed.map((id) => players.get(id)?.name ?? '؟').join('، ')
@@ -353,13 +366,11 @@ async function resolveNight(uid, { room_id }) {
   await batch.commit()
   await deleteAll(actionsCol(room_id))
 
-  // تحقّق من الفوز (بعد تطبيق الوفيات)
   const roster = [...secrets.entries()].map(([id, s]) => ({
     role: s.role,
     alive: killed.includes(id) ? false : players.get(id)?.alive,
   }))
   const win = checkWin(roster)
-
   if (win.over) {
     await roomRef(room_id).update({ phase: 'gameover', status: 'ended', winner: win.winner, state: { announcements } })
   } else {
@@ -368,28 +379,26 @@ async function resolveNight(uid, { room_id }) {
   return { ok: true, killed }
 }
 
-// ---- بدء التصويت ----------------------------------------------------------
-async function beginVote(uid, { room_id }) {
-  await requireHost(room_id, uid)
+async function beginVote(device, { room_id }) {
+  await requireHost(room_id, device)
   await resetActed(room_id)
   await roomRef(room_id).update({ phase: 'vote' })
   return { ok: true }
 }
 
-// ---- الإدلاء بالصوت -------------------------------------------------------
-async function castVote(uid, { room_id, target_id }) {
-  const [ps, room] = await Promise.all([playersCol(room_id).doc(uid).get(), getRoom(room_id)])
-  if (!ps.exists) throw new HttpsError('not-found', 'لست في هذه الغرفة.')
-  if (!ps.data().alive) throw new HttpsError('failed-precondition', 'اللاعبون الخارجون لا يصوّتون.')
-  if (room.phase !== 'vote') throw new HttpsError('failed-precondition', 'ليست مرحلة تصويت.')
-  await votesCol(room_id).doc(uid).set({ target_id: target_id ?? null, round: room.round })
-  await playersCol(room_id).doc(uid).update({ acted: true })
+async function castVote(device, { room_id, target_id }) {
+  const me = await playerByDevice(room_id, device)
+  if (!me) throw new Err('لست في هذه الغرفة.')
+  if (!me.player.alive) throw new Err('اللاعبون الخارجون لا يصوّتون.')
+  const room = await getRoom(room_id)
+  if (room.phase !== 'vote') throw new Err('ليست مرحلة تصويت.')
+  await votesCol(room_id).doc(me.playerId).set({ target_id: target_id ?? null, round: room.round })
+  await playersCol(room_id).doc(me.playerId).update({ acted: true })
   return { ok: true }
 }
 
-// ---- حلّ التصويت (المضيف) --------------------------------------------------
-async function resolveVote(uid, { room_id }) {
-  await requireHost(room_id, uid)
+async function resolveVote(device, { room_id }) {
+  await requireHost(room_id, device)
   const room = await getRoom(room_id)
   const [secretsSnap, playersSnap, votesSnap] = await Promise.all([
     secretsCol(room_id).get(),
@@ -425,10 +434,7 @@ async function resolveVote(uid, { room_id }) {
   const result = { tally, tie, eliminated: null }
   if (eliminated) {
     await playersCol(room_id).doc(eliminated).update({ alive: false })
-    result.eliminated = {
-      name: players.get(eliminated)?.name,
-      role: revealRole ? secrets.get(eliminated)?.role ?? null : null,
-    }
+    result.eliminated = { name: players.get(eliminated)?.name, role: revealRole ? secrets.get(eliminated)?.role ?? null : null }
   }
   await deleteAll(votesCol(room_id))
 
@@ -437,7 +443,6 @@ async function resolveVote(uid, { room_id }) {
     alive: id === eliminated ? false : players.get(id)?.alive,
   }))
   const win = checkWin(roster)
-
   if (win.over) {
     await roomRef(room_id).update({ phase: 'gameover', status: 'ended', winner: win.winner, state: { vote: result } })
   } else {
@@ -446,20 +451,18 @@ async function resolveVote(uid, { room_id }) {
   return { ok: true, result }
 }
 
-// ---- الجولة التالية (المضيف) ----------------------------------------------
-async function nextRound(uid, { room_id }) {
-  await requireHost(room_id, uid)
+async function nextRound(device, { room_id }) {
+  await requireHost(room_id, device)
   const room = await getRoom(room_id)
-  if (room.status === 'ended') throw new HttpsError('failed-precondition', 'انتهت اللعبة.')
+  if (room.status === 'ended') throw new Err('انتهت اللعبة.')
   await resetActed(room_id)
   await roomRef(room_id).update({ phase: 'night', round: (room.round ?? 1) + 1, state: {} })
   return { ok: true }
 }
 
-// ---- ملخّص نهاية اللعبة ---------------------------------------------------
-async function getSummary(_uid, { room_id }) {
+async function getSummary(_device, { room_id }) {
   const room = await getRoom(room_id)
-  if (room.status !== 'ended') throw new HttpsError('failed-precondition', 'اللعبة لم تنتهِ بعد.')
+  if (room.status !== 'ended') throw new Err('اللعبة لم تنتهِ بعد.')
   const [secretsSnap, playersSnap] = await Promise.all([secretsCol(room_id).get(), playersCol(room_id).get()])
   const players = new Map(playersSnap.docs.map((d) => [d.id, d.data()]))
   const roster = secretsSnap.docs

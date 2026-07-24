@@ -1,48 +1,21 @@
-// اختبار شامل من البداية للنهاية عبر محاكيات Firebase (Auth + Firestore + Functions).
-// يشغّل جلسة كاملة: إنشاء غرفة، انضمام، توزيع أدوار، ليل، تصويت، حتى الفوز.
-// End-to-end test driving a full game through the real Cloud Function + Firestore.
-import { initializeApp } from 'firebase/app'
-import { getAuth, connectAuthEmulator, signInAnonymously } from 'firebase/auth'
-import { getFirestore, connectFirestoreEmulator, doc, getDoc, collection, getDocs } from 'firebase/firestore'
-import { getFunctions, connectFunctionsEmulator, httpsCallable } from 'firebase/functions'
+// اختبار شامل لخادم اللعبة (api/game.js) مقابل محاكي Firestore.
+// يستدعي دالة route مباشرةً بهويات أجهزة مختلفة ويشغّل جلسة كاملة.
+// End-to-end test of the serverless game logic against the Firestore emulator.
+import { route } from '../api/game.js'
 
-const PROJECT = 'mo-minna'
 let pass = 0
 let fail = 0
-function check(cond, msg) {
-  if (cond) {
-    pass++
-    console.log('  ✓', msg)
-  } else {
-    fail++
-    console.error('  ✗', msg)
-  }
+const check = (cond, msg) => {
+  if (cond) { pass++; console.log('  ✓', msg) }
+  else { fail++; console.error('  ✗', msg) }
 }
-
-// ينشئ "جهاز لاعب" مستقلًّا: تطبيق Firebase مسمّى بمصادقة مجهولة خاصة به.
-async function makeClient(name) {
-  const app = initializeApp({ projectId: PROJECT, apiKey: 'fake-api-key', authDomain: 'localhost' }, name)
-  const auth = getAuth(app)
-  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
-  const db = getFirestore(app)
-  connectFirestoreEmulator(db, '127.0.0.1', 8080)
-  const functions = getFunctions(app)
-  connectFunctionsEmulator(functions, '127.0.0.1', 5001)
-  const cred = await signInAnonymously(auth)
-  const fn = httpsCallable(functions, 'game')
-  const call = async (action, payload = {}) => (await fn({ action, ...payload })).data
-  return { name, uid: cred.user.uid, db, call }
-}
+// كل "جهاز" مجرّد سلسلة رمز مختلفة
+const call = (device, action, payload = {}) => route(action, device, payload)
 
 async function run() {
-  console.log('E2E: تشغيل جلسة كاملة عبر المحاكيات\n')
+  console.log('E2E: خادم api/game مقابل محاكي Firestore\n')
+  const devices = ['host', 'p2', 'p3', 'p4', 'p5', 'p6']
 
-  const players = ['host', 'p2', 'p3', 'p4', 'p5', 'p6']
-  const clients = {}
-  for (const n of players) clients[n] = await makeClient(n)
-  const host = clients.host
-
-  // 1) إنشاء غرفة
   const settings = {
     moMennaCount: 1,
     specialRoles: ['detective', 'protector'],
@@ -52,90 +25,76 @@ async function run() {
     tieRule: 'no_elimination',
     theme: 'classic',
   }
-  const created = await host.call('create_room', { name: 'المضيف', settings, theme: 'classic' })
+
+  const created = await call('host', 'create_room', { name: 'المضيف', settings, theme: 'classic' })
   const code = created.code
   check(!!code && code.length === 5, `أُنشئت الغرفة برمز ${code}`)
 
-  // 2) انضمام البقية
-  for (const n of players.slice(1)) {
-    const r = await clients[n].call('join_room', { code, name: n })
-    check(r.room_id === code, `${n} انضمّ`)
+  for (const d of devices.slice(1)) {
+    const r = await call(d, 'join_room', { code, name: d })
+    check(r.room_id === code, `${d} انضمّ`)
   }
-  const playersSnap = await getDocs(collection(host.db, 'rooms', code, 'players'))
-  check(playersSnap.size === 6, `عدد اللاعبين في القاعدة = ${playersSnap.size}`)
 
-  // 3) سرّية الأدوار: لا مستند secrets مقروء من العميل
-  let secretsReadable = true
-  try {
-    await getDocs(collection(host.db, 'rooms', code, 'secrets'))
-  } catch {
-    secretsReadable = false
-  }
-  check(!secretsReadable, 'مستندات الأسرار محجوبة عن العملاء (قواعد الأمان تعمل)')
+  const st0 = await call('host', 'get_state', { room_id: code })
+  check(st0.players.length === 6, `عدد اللاعبين = ${st0.players.length}`)
+  check(st0.me.is_host === true, 'المضيف معرّف بشكل صحيح')
+  check(st0.me.role === null, 'قبل البدء لا دور')
 
-  // 4) بدء اللعبة
-  await host.call('start_game', { room_id: code })
-  const roomAfterStart = (await getDoc(doc(host.db, 'rooms', code))).data()
-  check(roomAfterStart.phase === 'role_reveal' && roomAfterStart.round === 1, 'انتقلت الغرفة لمرحلة توزيع الأدوار')
+  await call('host', 'start_game', { room_id: code })
+  const st1 = await call('host', 'get_state', { room_id: code })
+  check(st1.room.phase === 'role_reveal' && st1.room.round === 1, 'انتقلت لمرحلة توزيع الأدوار')
 
-  // 5) كل لاعب يقرأ دوره الخاص فقط
   const me = {}
-  for (const n of players) me[n] = await clients[n].call('get_me', { room_id: code })
+  for (const d of devices) me[d] = (await call(d, 'get_state', { room_id: code })).me
   const roleCount = {}
-  for (const n of players) roleCount[me[n].role] = (roleCount[me[n].role] ?? 0) + 1
+  for (const d of devices) roleCount[me[d].role] = (roleCount[me[d].role] ?? 0) + 1
   check(roleCount.mo_menna === 1, 'دور واحد «مو مننا»')
   check(roleCount.detective === 1, 'محقق واحد')
   check(roleCount.protector === 1, 'حامي واحد')
   check((roleCount.citizen ?? 0) === 3, 'ثلاثة «مننا» عاديّون')
 
-  const mafia = players.find((n) => me[n].role === 'mo_menna')
-  const detective = players.find((n) => me[n].role === 'detective')
-  const protector = players.find((n) => me[n].role === 'protector')
-  const citizens = players.filter((n) => me[n].role === 'citizen')
-  check(me[mafia].allies.length === 0, 'المافيا الوحيد لا يرى رفاقًا (لا يوجد غيره)')
+  const mafia = devices.find((d) => me[d].role === 'mo_menna')
+  const detective = devices.find((d) => me[d].role === 'detective')
+  const protector = devices.find((d) => me[d].role === 'protector')
+  const citizens = devices.filter((d) => me[d].role === 'citizen')
 
-  // 6) الليل: المافيا يقتل مواطنًا، المحقق يحقق في المافيا، الحامي يحمي مواطنًا آخر
-  await host.call('begin_night', { room_id: code })
+  // كل لاعب يرى دوره فقط: تحقّق أن قائمة اللاعبين العامة لا تحوي أدوارًا
+  check(st1.players.every((p) => !('role' in p) && !('device_id' in p)), 'قائمة اللاعبين العامة بلا أدوار ولا رموز سرية')
+
+  await call('host', 'begin_night', { room_id: code })
   const victim = citizens[0]
   const saved = citizens[1]
-  await clients[mafia].call('night_action', { room_id: code, type: 'kill', target_id: me[victim].player_id })
-  await clients[detective].call('night_action', { room_id: code, type: 'investigate', target_id: me[mafia].player_id })
-  await clients[protector].call('night_action', { room_id: code, type: 'protect', target_id: me[saved].player_id })
+  await call(mafia, 'night_action', { room_id: code, type: 'kill', target_id: me[victim].player_id })
+  await call(detective, 'night_action', { room_id: code, type: 'investigate', target_id: me[mafia].player_id })
+  await call(protector, 'night_action', { room_id: code, type: 'protect', target_id: me[saved].player_id })
 
-  // منع غير المصرّح: مواطن يحاول القتل
   let blocked = false
   try {
-    await clients[citizens[2]].call('night_action', { room_id: code, type: 'kill', target_id: me[mafia].player_id })
-  } catch {
-    blocked = true
-  }
+    await call(citizens[2], 'night_action', { room_id: code, type: 'kill', target_id: me[mafia].player_id })
+  } catch { blocked = true }
   check(blocked, 'المواطن العادي لا يستطيع تنفيذ حركة ليلية')
 
-  await host.call('resolve_night', { room_id: code })
-  const roomDay = (await getDoc(doc(host.db, 'rooms', code))).data()
-  check(roomDay.phase === 'day', 'انتقلت الغرفة للنهار')
-  const victimAlive = (await getDoc(doc(host.db, 'rooms', code, 'players', me[victim].player_id))).data().alive
-  check(victimAlive === false, 'الضحية غير المحميّة خرجت من اللعبة')
+  await call('host', 'resolve_night', { room_id: code })
+  const st2 = await call('host', 'get_state', { room_id: code })
+  check(st2.room.phase === 'day', 'انتقلت للنهار')
+  const victimRow = st2.players.find((p) => p.id === me[victim].player_id)
+  check(victimRow && victimRow.alive === false, 'الضحية غير المحميّة خرجت')
 
-  // 7) نتيجة تحقيق المحقق ظهرت في سجله الخاص
-  const detMe = await clients[detective].call('get_me', { room_id: code })
-  check(detMe.private_log.some((l) => /مو مننا/.test(l.message)), 'المحقق كشف أن الهدف من «مو مننا»')
+  const detState = await call(detective, 'get_state', { room_id: code })
+  check(detState.me.private_log.some((l) => /مو مننا/.test(l.message)), 'المحقق كشف أن الهدف من «مو مننا»')
 
-  // 8) التصويت: الجميع (الأحياء) يصوّتون على المافيا
-  await host.call('begin_vote', { room_id: code })
-  const aliveNow = players.filter((n) => n !== victim)
-  for (const n of aliveNow) {
-    await clients[n].call('cast_vote', { room_id: code, target_id: me[mafia].player_id })
+  await call('host', 'begin_vote', { room_id: code })
+  for (const d of devices.filter((x) => x !== victim)) {
+    await call(d, 'cast_vote', { room_id: code, target_id: me[mafia].player_id })
   }
-  const res = await host.call('resolve_vote', { room_id: code })
+  const res = await call('host', 'resolve_vote', { room_id: code })
   check(res.result.eliminated && res.result.eliminated.role === 'mo_menna', 'خرج «مو مننا» بالتصويت وكُشف دوره')
 
-  // 9) انتهاء اللعبة بفوز «مننا»
-  const roomEnd = (await getDoc(doc(host.db, 'rooms', code))).data()
-  check(roomEnd.phase === 'gameover' && roomEnd.winner === 'menna', 'انتهت اللعبة بفوز فريق «مننا»')
+  const st3 = await call('host', 'get_state', { room_id: code })
+  check(st3.room.phase === 'gameover' && st3.room.winner === 'menna', 'انتهت اللعبة بفوز «مننا»')
 
-  const summary = await host.call('get_summary', { room_id: code })
-  check(summary.roster.length === 6 && summary.winner === 'menna', 'ملخّص النهاية يكشف كل الأدوار (6 لاعبين)')
+  const summary = await call('host', 'get_summary', { room_id: code })
+  check(summary.roster.length === 6 && summary.winner === 'menna', 'ملخّص النهاية يكشف 6 أدوار')
 
   console.log(`\nالنتيجة: ${pass} ناجح، ${fail} فاشل`)
   process.exit(fail === 0 ? 0 : 1)

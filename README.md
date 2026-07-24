@@ -5,9 +5,9 @@
 الليل والنهار، التصويت، وإعلان النتائج — فلا يحتاج أي لاعب للخروج من اللعبة ليدير الجلسة.
 
 > A local, multi-device social-deduction party game (Mafia-style) in Arabic. Everyone plays
-> in the same room on their own phone; the app is the narrator. Built with **React + Vite +
-> TypeScript** on the front end and **Firebase** (Firestore + Cloud Functions + Anonymous
-> Auth) on the back end.
+> in the same room on their own phone; the app is the narrator.
+> **Front end:** React + Vite + TypeScript (نُشر على Vercel).
+> **Back end:** Vercel Serverless Function + Firebase Firestore (كقاعدة بيانات).
 
 ---
 
@@ -30,120 +30,68 @@
 
 ---
 
-## البنية المعمارية (لماذا Cloud Functions؟)
+## البنية المعمارية
 
-المضيف **لاعب أيضًا**، لذا يجب ألا تصل أدوار بقية اللاعبين إلى جهازه إطلاقًا. الحل:
+المضيف **لاعب أيضًا**، لذا يجب ألا تصل أدوار بقية اللاعبين إلى جهازه إطلاقًا. لذلك:
 
-- **مستندات عامة** في Firestore (`rooms/{code}` و`players/{uid}`) بلا أي أسرار — تُقرأ للجميع
-  وتُبثّ تغييراتها لحظيًا عبر `onSnapshot` لمزامنة كل الأجهزة.
-- **مستندات خاصة مقفلة** (`secrets`, `night_actions`, `votes`) لا يصل إليها أي عميل — قواعد
-  الأمان تمنع القراءة والكتابة تمامًا.
-- **كل عمليات التعديل والحسابات السرية** (توزيع الأدوار، حلّ الليل، فرز الأصوات) تجري داخل
-  **Cloud Function** واحدة قابلة للاستدعاء باسم `game` بصلاحيات المشرف. حتى المضيف يستدعي
-  «حلّ الليل» دون أن يرى الأدوار — الحساب يتم على الخادم.
-- هوية كل لاعب هي **`uid` المصادقة المجهولة** (Anonymous Auth) — غير قابلة للانتحال لأن الدالة
-  تقرأها من رمز الدخول الموثّق، لا من بيانات يرسلها العميل.
+- **دالة خادم واحدة** (`api/game.js` على Vercel) تُجري كل المنطق السري والحسابات (توزيع
+  الأدوار، حلّ الليل، فرز الأصوات، تحديد الفائز) باستخدام **Firebase Admin SDK** ومفتاح خدمة.
+  حتى المضيف يستدعي «حلّ الليل» دون أن يرى الأدوار — الحساب يتم على الخادم.
+- **المتصفح لا يتصل بـ Firebase إطلاقًا**، ولا يحتاج أي إعداد. كل شيء يمرّ عبر `/api/game`،
+  ويزامن الحالة بالاستطلاع الدوري كل ~1.5 ثانية.
+- **هوية اللاعب** = رمز جهاز سرّي عشوائي يُخزَّن محليًا ويُرسل مع كل طلب، ولا يظهر لأحد
+  (يُحفظ فقط داخل مستندات Firestore المقفلة).
+- Firestore يُستخدم **كقاعدة بيانات فقط** يصل إليها الخادم عبر Admin SDK — لا قواعد أمان
+  للعميل ولا حاجة لخطة Blaze.
 
 ```
-src/
-  game/        منطق اللعبة النقي (types, roles, themes, engine) + اختبارات
-  lib/         تهيئة Firebase (firebase.ts) + طبقة الواجهة البرمجية (api.ts) + الراوي الصوتي
-  state/       خطّاف المزامنة اللحظية (useGame عبر onSnapshot)
-  components/  QR، المؤقّت
-  screens/     الشاشات ومراحل اللعب (Lobby, RoleReveal, Night, Day, Vote, ...)
-functions/     Cloud Function «game» (منطق اللعبة الموثوق)
-firestore.rules  قواعد أمان Firestore
-firebase.json    إعداد Firestore/Functions/Hosting
-tests/         اختبارات وحدة للمحرّك
+src/            الواجهة (React): المحرّك، الثيمات، الشاشات، طبقة الاتصال (backend.ts/api.ts)
+  game/         منطق اللعبة النقي (types, roles, themes, engine) + اختبارات وحدة
+  state/        خطّاف المزامنة بالاستطلاع (useGame)
+api/game.js     دالة Vercel serverless — خادم اللعبة الموثوق (Firebase Admin SDK)
+scripts/e2e.mjs اختبار شامل للخادم مقابل محاكي Firestore
+tests/          اختبارات وحدة للمحرّك
 ```
 
 نموذج بيانات Firestore:
 
 ```
-rooms/{CODE}                     ← عام: code, status, phase, round, theme, settings, state, winner
-rooms/{CODE}/players/{uid}       ← عام: name, alive, is_host, seat, acted
-rooms/{CODE}/secrets/{uid}       ← مقفل: role, team, private_log
-rooms/{CODE}/night_actions/{uid} ← مقفل: type, target_id, round
-rooms/{CODE}/votes/{uid}         ← مقفل: target_id, round
+rooms/{CODE}                     ← code, status, phase, round, theme, settings, state, winner
+rooms/{CODE}/players/{playerId}  ← name, alive, is_host, seat, acted   (بلا أدوار)
+rooms/{CODE}/secrets/{playerId}  ← device_id, role, team, private_log   (مقفل — الخادم فقط)
+rooms/{CODE}/night_actions/{id}  ← type, target_id, round
+rooms/{CODE}/votes/{id}          ← target_id, round
 ```
 
 ---
 
-## التشغيل محليًا
+## التشغيل والنشر
 
-### 1. المتطلبات
-
+### المتطلبات
 - Node.js 20+
-- مشروع Firebase
-- Firebase CLI: `npm install -g firebase-tools`
+- مشروع Firebase مع **Firestore مُفعّل** (الخطة المجانية تكفي — لا حاجة لـ Blaze).
+- مفتاح خدمة Firebase (Project settings → Service accounts → Generate new private key).
 
-> **ملاحظة عن الخطة:** نشر Cloud Functions يتطلّب تفعيل خطة **Blaze** (الدفع حسب الاستخدام)
-> في Firebase — وهي تشمل طبقة مجانية سخية تكفي جلسات اللعب. أمّا Firestore و Anonymous Auth
-> فيعملان على الخطة المجانية (Spark).
+### النشر على Vercel
+الخلفية دالة serverless ضمن نفس مشروع Vercel. تحتاج فقط ضبط سرّ مفتاح الخدمة:
 
-### 2. تثبيت الحزم
+- عبر لوحة Vercel: **Project → Settings → Environment Variables** أضف
+  `FIREBASE_SERVICE_ACCOUNT` = محتوى ملف JSON لمفتاح الخدمة كاملًا.
+- أو ضع الملف في `api/_sa.json` (مُستبعد من git) قبل النشر المباشر بالملفات.
 
 ```bash
 npm install
+npm run build          # يبني الواجهة إلى dist/
+# ثم انشر المشروع كاملًا (الواجهة + api/) على Vercel
 ```
 
-### 3. تجهيز مشروع Firebase
-
-1. أنشئ مشروعًا في <https://console.firebase.google.com>.
-2. فعّل **Firestore Database** و**Authentication → Sign-in method → Anonymous**.
-3. أضف تطبيق ويب (Web app) وانسخ قيم الإعداد.
-4. عدّل `.firebaserc` وضع معرّف مشروعك مكان `YOUR_FIREBASE_PROJECT_ID`.
-
-### 4. نشر القواعد والدالة
-
+### الاختبار
 ```bash
-firebase login
-firebase deploy --only firestore:rules,functions
-```
+npm test               # اختبارات وحدة المحرّك (13 اختبارًا)
 
-### 5. ضبط متغيّرات الواجهة
-
-```bash
-cp .env.example .env
-```
-
-واملأ من إعدادات تطبيق الويب في Firebase:
-
-```
-VITE_FIREBASE_API_KEY=...
-VITE_FIREBASE_AUTH_DOMAIN=YOUR_PROJECT.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=YOUR_PROJECT_ID
-VITE_FIREBASE_STORAGE_BUCKET=YOUR_PROJECT.appspot.com
-VITE_FIREBASE_MESSAGING_SENDER_ID=...
-VITE_FIREBASE_APP_ID=...
-```
-
-### 6. التشغيل
-
-```bash
-npm run dev        # وضع التطوير
-npm run build      # حزمة الإنتاج
-npm run preview    # معاينة حزمة الإنتاج
-npm test           # اختبارات وحدة المحرّك (13 اختبارًا)
-```
-
-### اختبار شامل عبر المحاكيات (بلا سحابة)
-
-يمكنك تشغيل جلسة كاملة (6 لاعبين، ليل، تصويت، فوز) على محاكيات Firebase محليًا دون أي نشر:
-
-```bash
-# نافذة أولى: شغّل المحاكيات
-npx firebase emulators:start --only auth,firestore,functions --project mo-minna
-
-# نافذة ثانية: شغّل الاختبار الشامل (21 تحقّقًا)
-npm run e2e
-```
-
-للّعب على أجهزة متعددة في نفس الشبكة، شغّل `npm run dev` وافتح عنوان **Network** على كل هاتف،
-أو انشر الواجهة على Firebase Hosting:
-
-```bash
-npm run build && firebase deploy --only hosting
+# اختبار شامل للخادم مقابل محاكي Firestore (22 تحقّقًا):
+FIREBASE_SERVICE_ACCOUNT="$(cat api/_sa.json)" \
+  npx firebase-tools emulators:exec --only firestore --project <id> 'node scripts/e2e.mjs'
 ```
 
 ---
@@ -164,13 +112,3 @@ npm run build && firebase deploy --only hosting
 
 الكلاسيكي 🌙 · المدينة 🏙️ · الشركة 🏢 · السفينة 🚢 · محطة الفضاء 🛰️ — يغيّر كل ثيم أسماء
 الفرق والشخصيات والسرد.
-
----
-
-## ملاحظات ومجال التوسّع
-
-- المضيف يقود انتقال المراحل (يضغط «حلّ الليل» / «أظهر النتيجة») مع بقاء الحساب على الخادم.
-- الأدوار المفعّلة بالكامل: مننا، مو مننا، المحقق، الحامي، المضلل. المراقب والمحايد مُعرّفان
-  في البيانات كأساس للتوسّع.
-- العناصر المساعدة (الحماية، كشف الهوية، إعادة التصويت…) والإحصائيات التاريخية نقاط توسّع
-  لاحقة مبنية على نفس البنية.

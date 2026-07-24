@@ -11,3 +11,8 @@ node_modules/.tmp
 .firebase
 firebase-debug.log
 functions/.env
+
+# Firebase service account (never commit)
+api/_sa.json
+*service-account*.json
+*serviceaccount*.json

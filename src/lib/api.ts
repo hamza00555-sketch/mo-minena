@@ -1,13 +1,12 @@
-import { doc, getDoc, getDocs, collection, orderBy, query } from 'firebase/firestore'
-import { callGame, db } from './firebase'
+import { callGame } from './backend'
 import type { GameSettings, Phase, RoleId, Team } from '../game/types'
 
-// طبقة الواجهة البرمجية — تغلّف نداءات Cloud Function وقراءة الحالة العامة من Firestore.
-// Client API: wraps the callable Cloud Function and public-state reads from Firestore.
-// ملاحظة: معرّف الغرفة هو نفسه رمزها، وهوية اللاعب هي uid المصادقة المجهولة.
+// طبقة الواجهة البرمجية — كل شيء يمرّ عبر دالة الخادم الآمنة (/api/game).
+// Client API — everything goes through the secure serverless function.
+// معرّف الغرفة = رمزها، وهوية اللاعب = رمز الجهاز السرّي.
 
 export interface RoomRow {
-  id: string // = code
+  id: string
   code: string
   status: 'lobby' | 'playing' | 'ended'
   phase: Phase
@@ -28,7 +27,7 @@ export interface RoomState {
 }
 
 export interface PlayerRow {
-  id: string // = uid
+  id: string
   name: string
   alive: boolean
   is_host: boolean
@@ -47,6 +46,12 @@ export interface MeInfo {
   allies: { id: string; name: string }[]
 }
 
+export interface GameState {
+  room: RoomRow | null
+  players: PlayerRow[]
+  me: MeInfo | null
+}
+
 export const api = {
   createRoom(name: string, settings: GameSettings, theme: string) {
     return callGame<{ room_id: string; code: string; player_id: string }>('create_room', { name, settings, theme })
@@ -54,8 +59,8 @@ export const api = {
   joinRoom(code: string, name: string) {
     return callGame<{ room_id: string; player_id: string }>('join_room', { code, name })
   },
-  getMe(roomId: string) {
-    return callGame<MeInfo>('get_me', { room_id: roomId })
+  getState(roomId: string) {
+    return callGame<GameState>('get_state', { room_id: roomId })
   },
   updateSettings(roomId: string, settings: GameSettings, theme: string) {
     return callGame('update_settings', { room_id: roomId, settings, theme })
@@ -89,19 +94,5 @@ export const api = {
       winner: Team | null
       roster: { name: string; role: RoleId; team: Team; alive: boolean; seat: number }[]
     }>('get_summary', { room_id: roomId })
-  },
-
-  // قراءة الحالة العامة مباشرة من Firestore (القواعد تسمح بالقراءة فقط)
-  async fetchRoom(roomId: string): Promise<RoomRow | null> {
-    const snap = await getDoc(doc(db, 'rooms', roomId))
-    if (!snap.exists()) return null
-    return { id: snap.id, ...(snap.data() as Omit<RoomRow, 'id'>) }
-  },
-  async fetchRoomByCode(code: string): Promise<RoomRow | null> {
-    return this.fetchRoom(code.toUpperCase())
-  },
-  async fetchPlayers(roomId: string): Promise<PlayerRow[]> {
-    const snap = await getDocs(query(collection(db, 'rooms', roomId, 'players'), orderBy('seat')))
-    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PlayerRow, 'id'>) }))
   },
 }
