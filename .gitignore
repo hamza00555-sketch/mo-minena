@@ -16,3 +16,7 @@ functions/.env
 api/_sa.json
 *service-account*.json
 *serviceaccount*.json
+
+# emulator logs
+firestore-debug.log
+ui-debug.log
