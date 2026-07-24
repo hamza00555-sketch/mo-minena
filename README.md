@@ -124,7 +124,19 @@ VITE_FIREBASE_APP_ID=...
 npm run dev        # وضع التطوير
 npm run build      # حزمة الإنتاج
 npm run preview    # معاينة حزمة الإنتاج
-npm test           # اختبارات المحرّك
+npm test           # اختبارات وحدة المحرّك (13 اختبارًا)
+```
+
+### اختبار شامل عبر المحاكيات (بلا سحابة)
+
+يمكنك تشغيل جلسة كاملة (6 لاعبين، ليل، تصويت، فوز) على محاكيات Firebase محليًا دون أي نشر:
+
+```bash
+# نافذة أولى: شغّل المحاكيات
+npx firebase emulators:start --only auth,firestore,functions --project mo-minna
+
+# نافذة ثانية: شغّل الاختبار الشامل (21 تحقّقًا)
+npm run e2e
 ```
 
 للّعب على أجهزة متعددة في نفس الشبكة، شغّل `npm run dev` وافتح عنوان **Network** على كل هاتف،
