@@ -1,0 +1,444 @@
+:root {
+  --bg: #0d0f1a;
+  --bg-elev: #161a2b;
+  --bg-elev-2: #1e2338;
+  --border: #2a3050;
+  --text: #eef1fb;
+  --text-dim: #9aa3c7;
+  --accent: #7c5cff;
+  --accent-2: #a855f7;
+  --danger: #ef4444;
+  --success: #22c55e;
+  --warn: #f59e0b;
+  --radius: 16px;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(1200px 600px at 50% -10%, rgba(124, 92, 255, 0.18), transparent 60%),
+    radial-gradient(900px 500px at 100% 110%, rgba(168, 85, 247, 0.12), transparent 55%),
+    var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', 'Tajawal', 'Cairo', Arial, sans-serif;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  display: flex;
+  justify-content: center;
+}
+
+.app {
+  width: 100%;
+  max-width: 560px;
+  min-height: 100dvh;
+  padding: 20px 18px calc(28px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ---- العناوين ---- */
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.25;
+}
+.brand {
+  text-align: center;
+  padding: 8px 0 4px;
+}
+.brand .logo {
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.brand .tag {
+  color: var(--text-dim);
+  font-size: 14px;
+  margin-top: 2px;
+}
+
+/* ---- البطاقات ---- */
+.card {
+  background: linear-gradient(180deg, var(--bg-elev), var(--bg-elev-2));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  box-shadow: var(--shadow);
+}
+.card + .card {
+  margin-top: 4px;
+}
+.section-title {
+  font-size: 13px;
+  color: var(--text-dim);
+  font-weight: 700;
+  margin-bottom: 10px;
+  letter-spacing: 0.3px;
+}
+
+/* ---- الأزرار ---- */
+.btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 14px 18px;
+  font-size: 16px;
+  font-weight: 700;
+  font-family: inherit;
+  color: #fff;
+  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  cursor: pointer;
+  width: 100%;
+  transition: transform 0.06s ease, opacity 0.15s ease, box-shadow 0.15s;
+  box-shadow: 0 8px 20px rgba(124, 92, 255, 0.3);
+}
+.btn:active {
+  transform: translateY(1px) scale(0.995);
+}
+.btn:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.btn.secondary {
+  background: var(--bg-elev-2);
+  border-color: var(--border);
+  box-shadow: none;
+}
+.btn.ghost {
+  background: transparent;
+  border-color: var(--border);
+  box-shadow: none;
+  color: var(--text);
+}
+.btn.danger {
+  background: linear-gradient(120deg, #ef4444, #b91c1c);
+  box-shadow: 0 8px 20px rgba(239, 68, 68, 0.28);
+}
+.btn.small {
+  padding: 9px 12px;
+  font-size: 14px;
+  width: auto;
+}
+.btn-row {
+  display: flex;
+  gap: 10px;
+}
+.btn-row .btn {
+  width: 100%;
+}
+
+/* ---- الحقول ---- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.field label {
+  font-size: 13px;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+input[type='text'],
+input[type='number'],
+select {
+  width: 100%;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+  font-family: inherit;
+}
+input:focus,
+select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.code-input {
+  text-align: center;
+  letter-spacing: 8px;
+  font-size: 26px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+/* ---- الشرائح والوسوم ---- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev-2);
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+}
+.chip.active {
+  border-color: var(--accent);
+  background: rgba(124, 92, 255, 0.18);
+  color: #fff;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---- قائمة اللاعبين ---- */
+.player-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.player-row + .player-row {
+  margin-top: 8px;
+}
+.player-row.dead {
+  opacity: 0.5;
+}
+.player-row.dead .pname {
+  text-decoration: line-through;
+}
+.avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  flex: none;
+}
+.pname {
+  font-weight: 700;
+  flex: 1;
+}
+.badge {
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+.badge.host {
+  color: var(--warn);
+  border-color: rgba(245, 158, 11, 0.4);
+}
+.badge.acted {
+  color: var(--success);
+  border-color: rgba(34, 197, 94, 0.4);
+}
+
+/* ---- شارة كبيرة للرمز ---- */
+.room-code {
+  text-align: center;
+}
+.room-code .big {
+  font-size: 44px;
+  font-weight: 900;
+  letter-spacing: 10px;
+  color: #fff;
+}
+.qr {
+  display: grid;
+  place-items: center;
+  padding: 14px;
+}
+.qr img {
+  width: 200px;
+  height: 200px;
+  border-radius: 12px;
+  background: #fff;
+  padding: 10px;
+}
+
+/* ---- كشف الدور ---- */
+.reveal-card {
+  text-align: center;
+  padding: 28px 20px;
+}
+.reveal-emoji {
+  font-size: 56px;
+}
+.reveal-role {
+  font-size: 30px;
+  font-weight: 900;
+  margin: 8px 0;
+}
+.reveal-team {
+  display: inline-block;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-weight: 700;
+  margin: 6px 0 12px;
+}
+.team-menna {
+  background: rgba(34, 197, 94, 0.16);
+  color: #7ff0a8;
+  border: 1px solid rgba(34, 197, 94, 0.4);
+}
+.team-mo_menna {
+  background: rgba(239, 68, 68, 0.16);
+  color: #ff9d9d;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+.team-neutral {
+  background: rgba(245, 158, 11, 0.16);
+  color: #ffd58a;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+/* ---- المؤقّت ---- */
+.timer {
+  text-align: center;
+  font-size: 46px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 2px;
+}
+.timer.low {
+  color: var(--danger);
+}
+
+/* ---- إعلانات الليل ---- */
+.night-scene {
+  text-align: center;
+  padding: 30px 18px;
+}
+.moon {
+  font-size: 64px;
+}
+.announce {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin-top: 10px;
+  font-size: 17px;
+}
+
+/* ---- متفرقات ---- */
+.muted {
+  color: var(--text-dim);
+  font-size: 14px;
+}
+.center {
+  text-align: center;
+}
+.spacer {
+  flex: 1;
+}
+.error {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #ffb4b4;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.pill-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.stat {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 700;
+}
+.link {
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+  padding: 0;
+}
+.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+.switch {
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  position: relative;
+  cursor: pointer;
+  flex: none;
+}
+.switch.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.switch .knob {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.switch.on .knob {
+  transform: translateX(-20px);
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.fade {
+  animation: fadeUp 0.35s ease both;
+}
