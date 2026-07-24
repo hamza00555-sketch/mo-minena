@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "description": "مو مننا - لعبة اجتماعية جماعية مستوحاة من ألعاب المافيا (multi-device party game)",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

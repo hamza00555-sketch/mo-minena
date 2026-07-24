@@ -13,11 +13,25 @@ import { randomUUID } from 'node:crypto'
 function loadServiceAccount() {
   if (process.env.FIREBASE_SERVICE_ACCOUNT) return JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
   // احتياطي: ملف مرفق بجانب الدالة (لا يُرفع إلى git)
-  const url = new URL('./_sa.json', import.meta.url)
-  return JSON.parse(readFileSync(url, 'utf8'))
+  try {
+    const url = new URL('./_sa.json', import.meta.url)
+    return JSON.parse(readFileSync(url, 'utf8'))
+  } catch {
+    return null
+  }
 }
-if (!getApps().length) initializeApp({ credential: cert(loadServiceAccount()) })
-const db = getFirestore()
+
+// تهيئة كسولة: تحدث عند أول طلب، فيظهر خطأ واضح بدل انهيار الدالة إن غاب المفتاح.
+let db
+function ensureInit() {
+  if (db) return
+  const sa = loadServiceAccount()
+  if (!sa) {
+    throw new Err('لم يُضبط مفتاح خدمة Firebase على الخادم بعد (FIREBASE_SERVICE_ACCOUNT).')
+  }
+  if (!getApps().length) initializeApp({ credential: cert(sa) })
+  db = getFirestore()
+}
 
 // ---- محرّك اللعبة (نسخة موازية لـ src/game/engine.ts) ----------------------
 const ROLES = {
@@ -167,6 +181,7 @@ export default async function handler(req, res) {
 
 // يسمح باستدعاء المنطق من الاختبارات المحلية أيضًا
 export async function route(action, device, p) {
+  ensureInit()
   switch (action) {
     case 'create_room': return createRoom(device, p)
     case 'join_room': return joinRoom(device, p)
