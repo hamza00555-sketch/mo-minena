@@ -1,0 +1,33 @@
+rules_version = '2';
+
+// قواعد أمان Firestore لـ «مو مننا»
+// - الحالة العامة (الغرفة واللاعبون) قابلة للقراءة فقط من العملاء.
+// - الأسرار وحركات الليل والأصوات لا يصل إليها العملاء إطلاقًا.
+// - كل عمليات الكتابة تجري عبر Cloud Function «game» بصلاحيات المشرف (تتجاوز هذه القواعد).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // الغرفة: قراءة عامة، بلا كتابة من العملاء
+    match /rooms/{room} {
+      allow read: if true;
+      allow write: if false;
+
+      // اللاعبون: بيانات عامة (بلا أدوار) — قراءة فقط
+      match /players/{player} {
+        allow read: if true;
+        allow write: if false;
+      }
+
+      // الأسرار والحركات والأصوات: مقفلة تمامًا أمام العملاء
+      match /secrets/{player} {
+        allow read, write: if false;
+      }
+      match /night_actions/{actor} {
+        allow read, write: if false;
+      }
+      match /votes/{voter} {
+        allow read, write: if false;
+      }
+    }
+  }
+}

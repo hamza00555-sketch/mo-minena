@@ -1,4 +1,5 @@
 node_modules
+functions/node_modules
 dist
 dist-ssr
 *.local
@@ -7,3 +8,6 @@ dist-ssr
 .DS_Store
 node_modules/.tmp
 .vite
+.firebase
+firebase-debug.log
+functions/.env

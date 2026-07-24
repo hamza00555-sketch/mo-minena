@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { collection, doc, onSnapshot, orderBy, query } from 'firebase/firestore'
+import { db } from '../lib/firebase'
 import { api, type MeInfo, type PlayerRow, type RoomRow } from '../lib/api'
 
-// خطّاف المزامنة اللحظية: يشترك في تغييرات الغرفة واللاعبين ويحدّث الحالة.
-// Realtime sync hook: subscribes to room/players changes and refreshes state.
-
+// خطّاف المزامنة اللحظية عبر Firestore onSnapshot: يتابع الغرفة واللاعبين،
+// ويعيد جلب بيانات اللاعب الخاصة (الدور/السجل) عند تغيّر المرحلة.
 export interface GameSync {
   room: RoomRow | null
   players: PlayerRow[]
@@ -25,50 +25,60 @@ export function useGame(roomId: string | null): GameSync {
   const refresh = useCallback(async () => {
     if (!roomId) return
     try {
-      const [r, pl, m] = await Promise.all([
-        api.fetchRoom(roomId),
-        api.fetchPlayers(roomId),
-        api.getMe(roomId).catch(() => null),
-      ])
-      setRoom(r)
-      setPlayers(pl)
+      const m = await api.getMe(roomId)
       setMe(m)
       setError(null)
     } catch (e) {
       setError((e as Error).message)
-    } finally {
-      setLoading(false)
     }
   }, [roomId])
 
   useEffect(() => {
     if (!roomId) return
     let active = true
-    void refresh()
 
-    const channel = supabase
-      .channel(`room:${roomId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${roomId}` }, (payload) => {
+    // بيانات اللاعب الخاصة أول مرة
+    api
+      .getMe(roomId)
+      .then((m) => active && setMe(m))
+      .catch(() => {})
+      .finally(() => active && setLoading(false))
+
+    const unsubRoom = onSnapshot(
+      doc(db, 'rooms', roomId),
+      (snap) => {
         if (!active) return
-        const next = payload.new as RoomRow
+        if (!snap.exists()) {
+          setRoom(null)
+          setLoading(false)
+          return
+        }
+        const next = { id: snap.id, ...(snap.data() as Omit<RoomRow, 'id'>) }
         setRoom(next)
-        // إذا تغيّرت المرحلة، أعد جلب البيانات الخاصة (الدور/السجل)
+        setLoading(false)
+        // عند تغيّر المرحلة، أعد جلب الدور/السجل الخاص
         if (next.phase !== lastPhase.current) {
           lastPhase.current = next.phase
           api.getMe(roomId).then((m) => active && setMe(m)).catch(() => {})
         }
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'players', filter: `room_id=eq.${roomId}` }, () => {
+      },
+      (e) => active && setError(e.message),
+    )
+
+    const unsubPlayers = onSnapshot(
+      query(collection(db, 'rooms', roomId, 'players'), orderBy('seat')),
+      (snap) => {
         if (!active) return
-        api.fetchPlayers(roomId).then((pl) => active && setPlayers(pl)).catch(() => {})
-      })
-      .subscribe()
+        setPlayers(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PlayerRow, 'id'>) })))
+      },
+    )
 
     return () => {
       active = false
-      void supabase.removeChannel(channel)
+      unsubRoom()
+      unsubPlayers()
     }
-  }, [roomId, refresh])
+  }, [roomId])
 
   return { room, players, me, loading, error, refresh }
 }
