@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api } from '../lib/api'
 import type { GameSettings } from '../game/types'
-import { logoArt } from '../assets/roleArt'
+import { mastheadArt } from '../assets/roleArt'
 
 const NAME_KEY = 'mo_menna_name'
 
@@ -25,7 +25,7 @@ function joinParam(): string {
 
 export function Home({ onEnter }: { onEnter: (roomId: string) => void }) {
   const initialJoin = joinParam()
-  const [mode, setMode] = useState<'menu' | 'create' | 'join'>(initialJoin ? 'join' : 'menu')
+  const [tab, setTab] = useState<'create' | 'join'>(initialJoin ? 'join' : 'create')
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '')
   const [code, setCode] = useState(initialJoin)
   const [busy, setBusy] = useState(false)
@@ -65,64 +65,44 @@ export function Home({ onEnter }: { onEnter: (roomId: string) => void }) {
     }
   }
 
+  const submit = tab === 'create' ? create : join
+
   return (
     <>
-      <div className="brand fade">
-        <img className="brand-emblem" src={logoArt} alt="مو مننا" />
-        <div className="logo">مو مننا</div>
-        <div className="tag">من منكم يعمل ضدّ المجموعة؟</div>
+      <div className="masthead fade">
+        <img src={mastheadArt} alt="" />
+        <div className="mh-inner">
+          <div className="logo">مو مننا</div>
+          <div className="tag">من منكم يعمل ضدّ المجموعة؟</div>
+        </div>
       </div>
 
       {error && <div className="error">{error}</div>}
 
-      {mode === 'menu' && (
-        <div className="card fade">
-          <div className="field">
-            <label>اسمك</label>
-            <input
-              type="text"
-              value={name}
-              maxLength={16}
-              placeholder="مثال: أحمد"
-              onChange={(e) => rememberName(e.target.value)}
-            />
-          </div>
-          <div className="btn-row">
-            <button className="btn" onClick={() => setMode('create')}>
-              إنشاء غرفة
-            </button>
-            <button className="btn secondary" onClick={() => setMode('join')}>
-              انضمام بغرفة
-            </button>
-          </div>
-        </div>
-      )}
-
-      {mode === 'create' && (
-        <div className="card fade">
-          <div className="section-title">إنشاء غرفة جديدة</div>
-          <p className="muted">ستكون المضيف: يمكنك ضبط الإعدادات ثم بدء اللعبة بعد انضمام الجميع.</p>
-          <div className="field">
-            <label>اسمك</label>
-            <input type="text" value={name} maxLength={16} onChange={(e) => rememberName(e.target.value)} />
-          </div>
-          <button className="btn" disabled={busy} onClick={create}>
-            {busy ? 'جارٍ الإنشاء…' : 'أنشئ الغرفة'}
+      <div className="panel fade">
+        <div className="seg" style={{ marginBottom: 16 }}>
+          <button className={tab === 'create' ? 'active' : ''} onClick={() => setTab('create')}>
+            إنشاء غرفة
           </button>
-          <button className="link center" style={{ display: 'block', margin: '12px auto 0' }} onClick={() => setMode('menu')}>
-            رجوع
+          <button className={tab === 'join' ? 'active' : ''} onClick={() => setTab('join')}>
+            انضمام بغرفة
           </button>
         </div>
-      )}
 
-      {mode === 'join' && (
-        <div className="card fade">
-          <div className="section-title">الانضمام لغرفة</div>
-          <div className="field">
-            <label>اسمك</label>
-            <input type="text" value={name} maxLength={16} onChange={(e) => rememberName(e.target.value)} />
-          </div>
-          <div className="field">
+        <div className="field">
+          <label>اسمك</label>
+          <input
+            type="text"
+            value={name}
+            maxLength={16}
+            placeholder="مثال: أحمد"
+            onChange={(e) => rememberName(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && tab === 'create' && submit()}
+          />
+        </div>
+
+        {tab === 'join' && (
+          <div className="field fade">
             <label>رمز الغرفة</label>
             <input
               type="text"
@@ -131,20 +111,24 @@ export function Home({ onEnter }: { onEnter: (roomId: string) => void }) {
               maxLength={5}
               placeholder="ABCDE"
               onChange={(e) => setCode(e.target.value.toUpperCase())}
+              onKeyDown={(e) => e.key === 'Enter' && submit()}
             />
           </div>
-          <button className="btn" disabled={busy} onClick={join}>
-            {busy ? 'جارٍ الانضمام…' : 'انضم'}
-          </button>
-          <button className="link center" style={{ display: 'block', margin: '12px auto 0' }} onClick={() => setMode('menu')}>
-            رجوع
-          </button>
-        </div>
-      )}
+        )}
+
+        <button className="btn" disabled={busy} onClick={submit}>
+          {busy ? '…' : tab === 'create' ? 'أنشئ الغرفة' : 'انضمّ للغرفة'}
+        </button>
+        <p className="muted center" style={{ marginTop: 10, marginBottom: 0 }}>
+          {tab === 'create'
+            ? 'ستكون المضيف وتتحكّم بالإعدادات وبدء الجولة.'
+            : 'اطلب رمز الغرفة من المضيف أو امسح رمز QR.'}
+        </p>
+      </div>
 
       <div className="spacer" />
       <p className="muted center">
-        لعبة اجتماعية جماعية تُلعب حول الطاولة — التطبيق يتولّى دور الراوي وتوزيع الأدوار والتصويت.
+        لعبة استنتاج اجتماعية تُلعب حول الطاولة — التطبيق يتولّى الراوي وتوزيع الأدوار والتصويت.
       </p>
     </>
   )

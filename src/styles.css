@@ -1,40 +1,47 @@
 :root {
-  /* اللوحة — هوية بنفسجية ليلية */
-  --bg: #0b0d17;
-  --bg-2: #0e1120;
-  --surface: #151a2e;
-  --surface-2: #1b2140;
-  --surface-3: #232a4d;
-  --border: #2b3358;
-  --border-soft: #222a49;
-  --text: #f2f4ff;
-  --text-2: #c3c9ec;
-  --text-dim: #8b93bf;
-  --accent: #8b6bff;
-  --accent-2: #b46bff;
-  --accent-ink: #d9ccff;
-  --danger: #ff5a6a;
-  --success: #35d29a;
-  --warn: #ffb62e;
-  --menna: #35d29a;
-  --mo: #ff5a6a;
-  --neutral: #ffb62e;
+  /* ===== Masquerade Noir ===== */
+  --bg: #100a20;
+  --bg-2: #150d29;
+  --surface: #1c1338;
+  --surface-2: #241847;
+  --surface-3: #2f2159;
+  --line: #3a2b66;
+  --line-soft: #2a1f4f;
 
-  --radius: 20px;
-  --radius-sm: 13px;
-  --shadow-1: 0 2px 8px rgba(0, 0, 0, 0.3);
-  --shadow-2: 0 14px 40px rgba(0, 0, 0, 0.5);
-  --glow: 0 0 40px rgba(139, 107, 255, 0.35);
+  --text: #f7f2ff;
+  --text-2: #cec4ee;
+  --text-dim: #9f95c6;
+
+  /* لون التوقيع: ذهبي شمعي */
+  --gold: #f4c56a;
+  --gold-2: #e2a848;
+  --gold-ink: #ffe6ad;
+  --on-gold: #2a1c04;
+
+  /* البنفسجي: توهّج ثانوي (يربط بالفنّ) */
+  --violet: #9d7bff;
+  --violet-2: #b56cff;
+
+  --menna: #45d6a4;
+  --mo: #ff5d78;
+  --neutral: #ffb648;
+  --danger: #ff5d78;
+
+  --radius: 22px;
+  --radius-sm: 14px;
+  --shadow-1: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --shadow-2: 0 18px 46px rgba(0, 0, 0, 0.55);
+  --ring-gold: 0 0 0 4px rgba(244, 197, 106, 0.18);
+
   --font: 'Tajawal', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --display: 'Rakkas', 'Tajawal', serif;
 
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* z-scale دلالي */
   --z-sticky: 100;
   --z-overlay: 200;
   --z-toast: 300;
-
   color-scheme: dark;
 }
 
@@ -42,7 +49,6 @@
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
-
 html,
 body,
 #root {
@@ -51,18 +57,18 @@ body,
 
 body {
   margin: 0;
-  background:
-    radial-gradient(1100px 620px at 50% -8%, rgba(139, 107, 255, 0.22), transparent 62%),
-    radial-gradient(820px 520px at 108% 112%, rgba(180, 107, 255, 0.14), transparent 55%),
-    radial-gradient(700px 460px at -8% 40%, rgba(53, 210, 154, 0.06), transparent 55%),
-    var(--bg);
-  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font);
   font-weight: 500;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1000px 640px at 50% -10%, rgba(157, 123, 255, 0.2), transparent 60%),
+    radial-gradient(760px 520px at 106% 8%, rgba(244, 197, 106, 0.12), transparent 55%),
+    radial-gradient(820px 620px at -8% 106%, rgba(181, 108, 255, 0.12), transparent 58%);
+  background-attachment: fixed;
 }
 
 #root {
@@ -74,103 +80,178 @@ body {
   width: 100%;
   max-width: 540px;
   min-height: 100dvh;
-  padding: 18px 16px calc(30px + env(safe-area-inset-bottom));
+  padding: 16px 15px calc(30px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 14px;
 }
 
 h1,
 h2,
 h3 {
   margin: 0;
-  line-height: 1.2;
+  line-height: 1.18;
   font-weight: 800;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
   text-wrap: balance;
 }
 p {
   text-wrap: pretty;
 }
 
-/* ---- الهوية / الشعار ---- */
+/* ===== المشهد الرئيسي (Home masthead) ===== */
+.masthead {
+  position: relative;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  box-shadow: var(--shadow-2);
+  isolation: isolate;
+  display: grid;
+  place-items: end center;
+  aspect-ratio: 4 / 5;
+  max-height: 52vh;
+}
+.masthead img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.masthead::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(16, 10, 32, 0.15) 30%, rgba(16, 10, 32, 0.62) 62%, var(--bg) 99%);
+}
+.masthead .mh-inner {
+  text-align: center;
+  padding: 0 20px 20px;
+  width: 100%;
+}
+.logo {
+  font-family: var(--display);
+  font-weight: 400;
+  color: #fff;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  font-size: clamp(46px, 17vw, 74px);
+  text-shadow: 0 2px 30px rgba(157, 123, 255, 0.7), 0 0 60px rgba(244, 197, 106, 0.3);
+}
+.brand .tag,
+.masthead .tag {
+  color: var(--gold-ink);
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 6px;
+  letter-spacing: 0.01em;
+}
 .brand {
   text-align: center;
-  padding: 6px 0 2px;
-}
-.brand .logo {
-  font-size: clamp(34px, 12vw, 52px);
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  color: #fff;
-  text-shadow: 0 0 26px rgba(139, 107, 255, 0.65);
-}
-.brand .tag {
-  color: var(--text-2);
-  font-size: 15px;
-  font-weight: 500;
-  margin-top: 4px;
+  padding: 4px 0 0;
 }
 .brand-emblem {
-  width: clamp(116px, 40vw, 168px);
-  height: clamp(116px, 40vw, 168px);
-  margin: 4px auto 2px;
+  width: clamp(112px, 38vw, 156px);
+  height: clamp(112px, 38vw, 156px);
+  margin: 2px auto;
   display: block;
   object-fit: cover;
-  border-radius: 30px;
-  border: 1px solid rgba(139, 107, 255, 0.35);
-  box-shadow: 0 16px 44px rgba(139, 107, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  border-radius: 28px;
+  border: 1px solid rgba(244, 197, 106, 0.32);
+  box-shadow: 0 16px 44px rgba(157, 123, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   animation: floaty 6s var(--ease) infinite;
 }
 
-/* ---- البطاقات ---- */
-.card {
+/* ===== الألواح (بديل الكروت المتكرّرة) ===== */
+.card,
+.panel {
   position: relative;
   background: linear-gradient(180deg, var(--surface), var(--surface-2));
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--line-soft);
   border-radius: var(--radius);
   padding: 18px;
   box-shadow: var(--shadow-2);
 }
-.card::before {
+.card::before,
+.panel::before {
   content: '';
   position: absolute;
   inset: 0 0 auto 0;
   height: 1px;
   border-radius: var(--radius) var(--radius) 0 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+  background: linear-gradient(90deg, transparent, rgba(244, 197, 106, 0.28), transparent);
   pointer-events: none;
 }
 .section-title {
-  font-size: 12.5px;
-  color: var(--text-dim);
-  font-weight: 700;
+  font-size: 12px;
+  color: var(--gold-ink);
+  font-weight: 800;
   margin-bottom: 12px;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   display: flex;
   align-items: center;
   gap: 8px;
 }
+.section-title::before {
+  content: '';
+  width: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--gold), transparent);
+}
 
-/* ---- الأزرار ---- */
+/* ===== التبويبات (segmented) ===== */
+.seg {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--bg-2);
+  border: 1px solid var(--line-soft);
+}
+.seg button {
+  flex: 1;
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 15px;
+  padding: 11px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.18s, background 0.22s var(--ease), box-shadow 0.22s;
+}
+.seg button.active {
+  color: var(--on-gold);
+  background: linear-gradient(135deg, var(--gold), var(--gold-2));
+  box-shadow: 0 6px 18px rgba(244, 197, 106, 0.34);
+}
+
+/* ===== الأزرار ===== */
 .btn {
   appearance: none;
   border: 1px solid transparent;
-  border-radius: 14px;
+  border-radius: 15px;
   padding: 15px 18px;
   font-size: 16px;
   font-weight: 800;
   font-family: inherit;
-  color: #fff;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--on-gold);
+  background: linear-gradient(135deg, var(--gold), var(--gold-2));
   cursor: pointer;
   width: 100%;
   transition: transform 0.12s var(--ease), box-shadow 0.2s var(--ease), opacity 0.15s, filter 0.2s;
-  box-shadow: 0 10px 26px rgba(139, 107, 255, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  box-shadow: 0 12px 28px rgba(244, 197, 106, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.35);
   touch-action: manipulation;
 }
 .btn:hover {
-  filter: brightness(1.06);
+  filter: brightness(1.05);
 }
 .btn:active {
   transform: translateY(1px) scale(0.99);
@@ -179,23 +260,29 @@ p {
   opacity: 0.4;
   box-shadow: none;
   cursor: not-allowed;
-  filter: grayscale(0.3);
+  filter: grayscale(0.4);
 }
 .btn.secondary {
   background: var(--surface-3);
-  border-color: var(--border);
+  border-color: var(--line);
   box-shadow: var(--shadow-1);
   color: var(--text);
 }
 .btn.ghost {
   background: transparent;
-  border-color: var(--border);
+  border-color: var(--line);
   box-shadow: none;
   color: var(--text);
 }
+.btn.violet {
+  background: linear-gradient(135deg, var(--violet), var(--violet-2));
+  color: #fff;
+  box-shadow: 0 12px 28px rgba(157, 123, 255, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
 .btn.danger {
-  background: linear-gradient(135deg, #ff6470, #d23046);
-  box-shadow: 0 10px 26px rgba(255, 90, 106, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  background: linear-gradient(135deg, #ff6f86, #d83552);
+  color: #fff;
+  box-shadow: 0 12px 28px rgba(255, 93, 120, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 .btn.small {
   padding: 10px 13px;
@@ -211,11 +298,11 @@ p {
   width: 100%;
 }
 :focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--gold-ink);
   outline-offset: 2px;
 }
 
-/* ---- الحقول ---- */
+/* ===== الحقول ===== */
 .field {
   display: flex;
   flex-direction: column;
@@ -236,7 +323,7 @@ select {
   width: 100%;
   padding: 14px 15px;
   border-radius: 13px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   background: var(--bg-2);
   color: var(--text);
   font-size: 16px;
@@ -250,8 +337,8 @@ input::placeholder {
 input:focus,
 select:focus {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(139, 107, 255, 0.18);
+  border-color: var(--gold);
+  box-shadow: var(--ring-gold);
 }
 .code-input {
   text-align: center;
@@ -262,14 +349,14 @@ select:focus {
   padding-inline-start: 0.4em;
 }
 
-/* ---- الشرائح والوسوم ---- */
+/* ===== الشرائح ===== */
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   padding: 9px 13px;
   border-radius: 999px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   background: var(--surface-2);
   font-size: 14px;
   font-weight: 700;
@@ -282,10 +369,16 @@ select:focus {
   transform: scale(0.96);
 }
 .chip.active {
-  border-color: var(--accent);
-  background: rgba(139, 107, 255, 0.2);
-  color: #fff;
-  box-shadow: 0 0 0 3px rgba(139, 107, 255, 0.14);
+  border-color: var(--gold);
+  background: rgba(244, 197, 106, 0.16);
+  color: var(--gold-ink);
+  box-shadow: var(--ring-gold);
+}
+.chip .chip-ic {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  object-fit: cover;
 }
 .chips {
   display: flex;
@@ -293,42 +386,43 @@ select:focus {
   gap: 8px;
 }
 
-/* ---- قائمة اللاعبين ---- */
+/* ===== قائمة اللاعبين ===== */
 .player-row {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 11px 13px;
-  border-radius: 14px;
+  border-radius: 15px;
   background: var(--bg-2);
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--line-soft);
   transition: border-color 0.18s, background 0.18s, transform 0.12s var(--ease);
 }
 .player-row + .player-row {
   margin-top: 8px;
 }
 .player-row.dead {
-  opacity: 0.45;
+  opacity: 0.42;
 }
 .player-row.dead .pname {
   text-decoration: line-through;
 }
 .avatar {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   border-radius: 13px;
   display: grid;
   place-items: center;
   font-weight: 900;
   font-size: 17px;
-  color: #fff;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--on-gold);
+  background: linear-gradient(135deg, var(--gold), var(--gold-2));
   flex: none;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 .avatar.img {
   background: var(--surface-3);
   padding: 3px;
+  color: #fff;
 }
 .avatar.img img {
   width: 100%;
@@ -349,33 +443,33 @@ select:focus {
   padding: 4px 9px;
   border-radius: 999px;
   background: var(--surface-3);
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   color: var(--text-2);
   font-weight: 700;
   flex: none;
 }
 .badge.host {
-  color: var(--warn);
-  border-color: rgba(255, 182, 46, 0.4);
-  background: rgba(255, 182, 46, 0.1);
+  color: var(--gold-ink);
+  border-color: rgba(244, 197, 106, 0.42);
+  background: rgba(244, 197, 106, 0.12);
 }
 .badge.acted {
-  color: var(--success);
-  border-color: rgba(53, 210, 154, 0.4);
-  background: rgba(53, 210, 154, 0.1);
+  color: var(--menna);
+  border-color: rgba(69, 214, 164, 0.4);
+  background: rgba(69, 214, 164, 0.1);
 }
 
-/* ---- شارة الرمز ---- */
+/* ===== رمز الغرفة ===== */
 .room-code {
   text-align: center;
 }
 .room-code .big {
-  font-size: clamp(40px, 15vw, 52px);
+  font-size: clamp(42px, 15vw, 54px);
   font-weight: 900;
-  letter-spacing: 0.28em;
-  padding-inline-start: 0.28em;
-  color: #fff;
-  text-shadow: 0 0 24px rgba(139, 107, 255, 0.55);
+  letter-spacing: 0.26em;
+  padding-inline-start: 0.26em;
+  color: var(--gold-ink);
+  text-shadow: 0 0 26px rgba(244, 197, 106, 0.5);
 }
 .qr {
   display: grid;
@@ -391,7 +485,7 @@ select:focus {
   box-shadow: var(--shadow-2);
 }
 
-/* ---- كشف الدور ---- */
+/* ===== كشف الدور ===== */
 .reveal-card {
   text-align: center;
   padding: 30px 20px;
@@ -401,18 +495,20 @@ select:focus {
   line-height: 1;
 }
 .role-art {
-  width: clamp(128px, 46vw, 168px);
-  height: clamp(128px, 46vw, 168px);
+  width: clamp(130px, 46vw, 172px);
+  height: clamp(130px, 46vw, 172px);
   margin: 0 auto 6px;
   display: block;
   object-fit: contain;
-  border-radius: 24px;
+  border-radius: 26px;
   animation: pop 0.5s var(--ease-out) both;
 }
 .reveal-role {
-  font-size: clamp(26px, 9vw, 32px);
-  font-weight: 900;
-  margin: 6px 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(32px, 11vw, 42px);
+  margin: 8px 0 4px;
+  line-height: 1;
 }
 .reveal-team {
   display: inline-block;
@@ -423,41 +519,42 @@ select:focus {
   margin: 4px 0 12px;
 }
 .team-menna {
-  background: rgba(53, 210, 154, 0.16);
-  color: #7ff0c4;
-  border: 1px solid rgba(53, 210, 154, 0.4);
+  background: rgba(69, 214, 164, 0.15);
+  color: #86f0c9;
+  border: 1px solid rgba(69, 214, 164, 0.4);
 }
 .team-mo_menna {
-  background: rgba(255, 90, 106, 0.16);
-  color: #ffb0b8;
-  border: 1px solid rgba(255, 90, 106, 0.4);
+  background: rgba(255, 93, 120, 0.15);
+  color: #ffb2bf;
+  border: 1px solid rgba(255, 93, 120, 0.4);
 }
 .team-neutral {
-  background: rgba(255, 182, 46, 0.16);
-  color: #ffd58a;
-  border: 1px solid rgba(255, 182, 46, 0.4);
+  background: rgba(255, 182, 72, 0.15);
+  color: #ffd79a;
+  border: 1px solid rgba(255, 182, 72, 0.4);
 }
 
-/* ---- المؤقّت ---- */
+/* ===== المؤقّت ===== */
 .timer {
   text-align: center;
-  font-size: 50px;
-  font-weight: 900;
+  font-family: var(--display);
+  font-size: 60px;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-  color: var(--text);
+  letter-spacing: 0.03em;
+  color: var(--gold-ink);
 }
 .timer.low {
   color: var(--danger);
   animation: pulse 1s ease-in-out infinite;
 }
 
-/* ---- مشاهد الليل/النهار ---- */
+/* ===== مشاهد الليل/النهار ===== */
 .scene {
   position: relative;
   border-radius: var(--radius);
   overflow: hidden;
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--line-soft);
   box-shadow: var(--shadow-2);
   aspect-ratio: 16 / 9;
   display: grid;
@@ -476,7 +573,7 @@ select:focus {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, transparent 35%, rgba(11, 13, 23, 0.85));
+  background: linear-gradient(180deg, transparent 32%, rgba(16, 10, 32, 0.88));
   z-index: -1;
 }
 .scene .scene-title {
@@ -484,33 +581,39 @@ select:focus {
   text-align: center;
 }
 .scene .scene-title h2 {
-  font-size: 21px;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 26px;
 }
 .night-scene {
   text-align: center;
   padding: 26px 18px;
 }
 .moon {
-  font-size: 62px;
+  font-size: 52px;
   line-height: 1;
   display: inline-block;
-  filter: drop-shadow(0 0 22px rgba(139, 107, 255, 0.6));
+  filter: drop-shadow(0 0 22px rgba(157, 123, 255, 0.6));
   animation: floaty 5s var(--ease) infinite;
 }
 .announce {
   background: var(--bg-2);
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--line-soft);
   border-radius: 14px;
   padding: 14px;
   margin-top: 10px;
   font-size: 16.5px;
   font-weight: 600;
 }
+.announce.private {
+  border-color: rgba(244, 197, 106, 0.4);
+  background: rgba(244, 197, 106, 0.07);
+}
 .announce + .announce {
   margin-top: 8px;
 }
 
-/* ---- متفرقات ---- */
+/* ===== متفرقات ===== */
 .muted {
   color: var(--text-2);
   font-size: 14.5px;
@@ -522,9 +625,9 @@ select:focus {
   flex: 1;
 }
 .error {
-  background: rgba(255, 90, 106, 0.13);
-  border: 1px solid rgba(255, 90, 106, 0.42);
-  color: #ffc2c8;
+  background: rgba(255, 93, 120, 0.12);
+  border: 1px solid rgba(255, 93, 120, 0.42);
+  color: #ffc4cd;
   padding: 12px 14px;
   border-radius: 13px;
   font-size: 14.5px;
@@ -544,7 +647,7 @@ select:focus {
   padding: 7px 13px;
   border-radius: 999px;
   background: var(--surface-2);
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   font-size: 13.5px;
   font-weight: 800;
   color: var(--text-2);
@@ -552,7 +655,7 @@ select:focus {
 .link {
   background: none;
   border: none;
-  color: var(--accent-ink);
+  color: var(--gold-ink);
   cursor: pointer;
   font: inherit;
   font-weight: 700;
@@ -575,14 +678,14 @@ select:focus {
   height: 30px;
   border-radius: 999px;
   background: var(--surface-3);
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   position: relative;
   cursor: pointer;
   flex: none;
   transition: background 0.2s var(--ease), border-color 0.2s;
 }
 .switch.on {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: linear-gradient(135deg, var(--gold), var(--gold-2));
   border-color: transparent;
 }
 .switch .knob {
@@ -600,7 +703,22 @@ select:focus {
   transform: translateX(-20px);
 }
 
-/* ---- الحركة ---- */
+/* ===== شريط علوي داخل اللعبة ===== */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.topbar .wm {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 26px;
+  color: #fff;
+  text-shadow: 0 0 20px rgba(157, 123, 255, 0.6);
+}
+
+/* ===== الحركة ===== */
 @keyframes fadeUp {
   from {
     opacity: 0;
@@ -641,7 +759,7 @@ select:focus {
   }
   50% {
     transform: scale(1.06);
-    opacity: 0.75;
+    opacity: 0.72;
   }
 }
 @keyframes shake {
@@ -657,10 +775,10 @@ select:focus {
   }
 }
 .fade {
-  animation: fadeUp 0.4s var(--ease-out) both;
+  animation: fadeUp 0.42s var(--ease-out) both;
 }
 .stagger > * {
-  animation: fadeUp 0.4s var(--ease-out) both;
+  animation: fadeUp 0.42s var(--ease-out) both;
 }
 .stagger > *:nth-child(1) { animation-delay: 0.03s; }
 .stagger > *:nth-child(2) { animation-delay: 0.07s; }

@@ -1,5 +1,6 @@
 import { useGame } from '../state/useGame'
 import { getTheme } from '../game/themes'
+import { logoArt } from '../assets/roleArt'
 import { Lobby } from './phases/Lobby'
 import { RoleReveal } from './phases/RoleReveal'
 import { NightPhase } from './phases/Night'
@@ -78,20 +79,25 @@ function Header({
 }) {
   if (!room) return null
   return (
-    <div className="brand fade" style={{ paddingBottom: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+    <div className="fade" style={{ paddingBottom: 0 }}>
+      <div className="topbar">
         <button className="link" onClick={onLeave}>
-          خروج
+          ← خروج
         </button>
-        <div className="logo" style={{ fontSize: 26 }}>
-          مو مننا
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <img
+            src={logoArt}
+            alt=""
+            style={{ width: 30, height: 30, borderRadius: 9, objectFit: 'cover' }}
+          />
+          <span className="wm">مو مننا</span>
         </div>
         <span className="badge">
           {theme.emoji} {theme.name}
         </span>
       </div>
       {room.phase !== 'lobby' && (
-        <div className="pill-row" style={{ marginTop: 8 }}>
+        <div className="pill-row" style={{ marginTop: 10 }}>
           <span className="stat">الجولة {room.round}</span>
           <span className="stat">{PHASE_LABEL[room.phase]}</span>
           {!meAlive && <span className="stat" style={{ color: 'var(--danger)' }}>خارج اللعبة</span>}

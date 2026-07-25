@@ -7,6 +7,7 @@ import watcher from './role-watcher.webp'
 import misleader from './role-misleader.webp'
 import neutral from './role-neutral.webp'
 import logo from './logo.webp'
+import masthead from './masthead.webp'
 import sceneNight from './scene-night.webp'
 import sceneDay from './scene-day.webp'
 
@@ -22,4 +23,5 @@ export const ROLE_ART: Record<RoleId, string> = {
 }
 
 export const logoArt = logo
+export const mastheadArt = masthead
 export const sceneArt = { night: sceneNight, day: sceneDay }
