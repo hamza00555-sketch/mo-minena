@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { PhaseProps } from '../GameRoom'
 import { getTheme } from '../../game/themes'
-import { ROLE_EMOJI } from './RoleReveal'
+import { ROLE_ART } from '../../assets/roleArt'
 import { api } from '../../lib/api'
 import { narrate } from '../../lib/voice'
 import type { RoleId, Team } from '../../game/types'
@@ -44,9 +44,11 @@ export function GameOver({ sync, onLeave }: PhaseProps) {
           <div className="section-title">كشف الأدوار</div>
           {roster.map((r, i) => (
             <div className={`player-row ${r.alive ? '' : 'dead'}`} key={i}>
-              <div className="avatar">{ROLE_EMOJI[r.role]}</div>
+              <div className="avatar img">
+                <img src={ROLE_ART[r.role]} alt="" />
+              </div>
               <span className="pname">{r.name}</span>
-              <span className={`badge`}>{theme.roleNames[r.role]}</span>
+              <span className={`badge team-${r.team}`}>{theme.roleNames[r.role]}</span>
             </div>
           ))}
         </div>

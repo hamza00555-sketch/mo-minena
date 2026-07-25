@@ -4,6 +4,7 @@ import { getTheme } from '../../game/themes'
 import { Timer } from '../../components/Timer'
 import { api } from '../../lib/api'
 import { narrate } from '../../lib/voice'
+import { sceneArt } from '../../assets/roleArt'
 
 export function DayPhase({ sync }: PhaseProps) {
   const { room, me } = sync
@@ -35,11 +36,15 @@ export function DayPhase({ sync }: PhaseProps) {
 
   return (
     <>
-      <div className="card fade">
-        <div className="section-title">أخبار الصباح</div>
-        <div className="night-scene" style={{ padding: '10px 0' }}>
+      <div className="scene fade">
+        <img src={sceneArt.day} alt="" />
+        <div className="scene-title">
           <div className="moon">☀️</div>
+          <h2>أخبار الصباح</h2>
         </div>
+      </div>
+      <div className="card fade">
+        <div className="section-title">ماذا حدث الليلة؟</div>
         {announcements.length ? (
           announcements.map((a, i) => (
             <div className="announce" key={i}>

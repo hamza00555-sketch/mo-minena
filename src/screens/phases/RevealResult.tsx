@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { PhaseProps } from '../GameRoom'
 import { getTheme } from '../../game/themes'
-import { ROLE_EMOJI } from './RoleReveal'
+import { ROLE_ART } from '../../assets/roleArt'
 import { api } from '../../lib/api'
 import { narrate } from '../../lib/voice'
 
@@ -37,7 +37,11 @@ export function RevealResult({ sync }: PhaseProps) {
         <div className="section-title">نتيجة التصويت</div>
         {vote?.eliminated ? (
           <>
-            <div className="reveal-emoji">{vote.eliminated.role ? ROLE_EMOJI[vote.eliminated.role] : '🚪'}</div>
+            {vote.eliminated.role ? (
+              <img className="role-art" src={ROLE_ART[vote.eliminated.role]} alt="" />
+            ) : (
+              <div className="reveal-emoji">🚪</div>
+            )}
             <div className="reveal-role">{vote.eliminated.name}</div>
             {vote.eliminated.role ? (
               <div className={`reveal-team team-${roleTeamOf(vote.eliminated.role)}`}>

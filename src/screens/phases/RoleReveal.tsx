@@ -3,6 +3,7 @@ import type { PhaseProps } from '../GameRoom'
 import { getTheme } from '../../game/themes'
 import { api } from '../../lib/api'
 import type { RoleId } from '../../game/types'
+import { ROLE_ART } from '../../assets/roleArt'
 
 export const ROLE_EMOJI: Record<RoleId, string> = {
   citizen: '🧑',
@@ -56,7 +57,7 @@ export function RoleReveal({ sync }: PhaseProps) {
         </div>
       ) : (
         <div className="card reveal-card fade">
-          <div className="reveal-emoji">{ROLE_EMOJI[me.role]}</div>
+          <img className="role-art" src={ROLE_ART[me.role]} alt={theme.roleNames[me.role]} />
           <div className="reveal-role">{theme.roleNames[me.role]}</div>
           <div className={`reveal-team ${teamClass}`}>{teamName}</div>
           <p>{theme.roleDescriptions[me.role]}</p>

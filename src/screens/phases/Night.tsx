@@ -4,6 +4,7 @@ import { getTheme } from '../../game/themes'
 import { ROLES } from '../../game/roles'
 import { api } from '../../lib/api'
 import { narrate } from '../../lib/voice'
+import { sceneArt } from '../../assets/roleArt'
 
 const ACTION_LABEL: Record<string, string> = {
   kill: 'اختر من تُبعده هذه الليلة',
@@ -66,11 +67,14 @@ export function NightPhase({ sync }: PhaseProps) {
 
   return (
     <>
-      <div className="card night-scene fade">
-        <div className="moon">🌙</div>
-        <h2>{theme.teamNames.menna} نيام…</h2>
-        <p className="muted">{theme.narration.nightStart}</p>
+      <div className="scene fade">
+        <img src={sceneArt.night} alt="" />
+        <div className="scene-title">
+          <div className="moon">🌙</div>
+          <h2>{theme.teamNames.menna} نيام…</h2>
+        </div>
       </div>
+      <p className="muted center" style={{ marginTop: -4 }}>{theme.narration.nightStart}</p>
 
       {err && <div className="error">{err}</div>}
 

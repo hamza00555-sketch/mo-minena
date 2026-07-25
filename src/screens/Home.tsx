@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from '../lib/api'
 import type { GameSettings } from '../game/types'
+import { logoArt } from '../assets/roleArt'
 
 const NAME_KEY = 'mo_menna_name'
 
@@ -67,6 +68,7 @@ export function Home({ onEnter }: { onEnter: (roomId: string) => void }) {
   return (
     <>
       <div className="brand fade">
+        <img className="brand-emblem" src={logoArt} alt="مو مننا" />
         <div className="logo">مو مننا</div>
         <div className="tag">من منكم يعمل ضدّ المجموعة؟</div>
       </div>
