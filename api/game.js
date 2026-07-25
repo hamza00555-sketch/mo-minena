@@ -148,6 +148,14 @@ async function resetActed(code) {
   snap.docs.forEach((d) => batch.update(d.ref, { acted: false }))
   await batch.commit()
 }
+// عدّاد تغيير على مستوى الغرفة: يسمح للعملاء باكتشاف الجديد بقراءة واحدة رخيصة.
+async function bump(code) {
+  try {
+    await roomRef(code).update({ rev: FieldValue.increment(1) })
+  } catch {
+    /* الغرفة قد تكون حُذفت */
+  }
+}
 
 // =============================================================================
 // المعالج (Vercel handler)
@@ -185,6 +193,7 @@ export async function route(action, device, p) {
   switch (action) {
     case 'create_room': return createRoom(device, p)
     case 'join_room': return joinRoom(device, p)
+    case 'poll': return pollRoom(device, p)
     case 'get_state': return getState(device, p)
     case 'update_settings': return updateSettings(device, p)
     case 'start_game': return startGame(device, p)
@@ -210,6 +219,7 @@ async function createRoom(device, { name, settings, theme }) {
     status: 'lobby',
     phase: 'lobby',
     round: 0,
+    rev: 0,
     theme: theme ?? 'classic',
     settings: settings ?? {},
     state: {},
@@ -233,7 +243,17 @@ async function joinRoom(device, { code, name }) {
   const playerId = randomUUID()
   await playersCol(c).doc(playerId).set({ name, alive: true, is_host: false, seat, acted: false })
   await secretsCol(c).doc(playerId).set({ device_id: device, role: null, team: null, private_log: [] })
+  await bump(c)
   return { room_id: c, player_id: playerId }
+}
+
+// ---- استطلاع خفيف: قراءة مستند الغرفة فقط (قراءة واحدة) --------------------
+// العميل يستدعيه كثيرًا؛ ولا يجلب الحالة الكاملة إلا عند تغيّر rev.
+async function pollRoom(_device, { room_id }) {
+  const snap = await roomRef(room_id).get()
+  if (!snap.exists) return { exists: false }
+  const d = snap.data()
+  return { exists: true, phase: d.phase, round: d.round, status: d.status, rev: d.rev ?? 0 }
 }
 
 // ---- الحالة المجمّعة (للمزامنة بالاستطلاع) --------------------------------
@@ -281,6 +301,7 @@ async function updateSettings(device, { room_id, settings, theme }) {
   const patch = {}
   if (settings) patch.settings = settings
   if (theme) patch.theme = theme
+  patch.rev = FieldValue.increment(1)
   await roomRef(room_id).update(patch)
   return { ok: true }
 }
@@ -306,7 +327,14 @@ async function startGame(device, { room_id }) {
     batch.update(secretsCol(room_id).doc(id), { role, team: ROLES[role].team, private_log: [] })
     batch.update(playersCol(room_id).doc(id), { alive: true, acted: false })
   })
-  batch.update(roomRef(room_id), { status: 'playing', phase: 'role_reveal', round: 1, winner: null, state: {} })
+  batch.update(roomRef(room_id), {
+    status: 'playing',
+    phase: 'role_reveal',
+    round: 1,
+    winner: null,
+    state: {},
+    rev: FieldValue.increment(1),
+  })
   await batch.commit()
   return { ok: true }
 }
@@ -314,7 +342,7 @@ async function startGame(device, { room_id }) {
 async function beginNight(device, { room_id }) {
   await requireHost(room_id, device)
   await resetActed(room_id)
-  await roomRef(room_id).update({ phase: 'night' })
+  await roomRef(room_id).update({ phase: 'night', rev: FieldValue.increment(1) })
   return { ok: true }
 }
 
@@ -330,6 +358,7 @@ async function nightAction(device, { room_id, type, target_id }) {
   if (type !== ability) throw new Err('نوع الحركة لا يطابق قدرتك.')
   await actionsCol(room_id).doc(me.playerId).set({ type, target_id: target_id ?? null, round: room.round })
   await playersCol(room_id).doc(me.playerId).update({ acted: true })
+  await bump(room_id)
   return { ok: true }
 }
 
@@ -386,10 +415,11 @@ async function resolveNight(device, { room_id }) {
     alive: killed.includes(id) ? false : players.get(id)?.alive,
   }))
   const win = checkWin(roster)
+  const rev = FieldValue.increment(1)
   if (win.over) {
-    await roomRef(room_id).update({ phase: 'gameover', status: 'ended', winner: win.winner, state: { announcements } })
+    await roomRef(room_id).update({ phase: 'gameover', status: 'ended', winner: win.winner, state: { announcements }, rev })
   } else {
-    await roomRef(room_id).update({ phase: 'day', state: { announcements } })
+    await roomRef(room_id).update({ phase: 'day', state: { announcements }, rev })
   }
   return { ok: true, killed }
 }
@@ -397,7 +427,7 @@ async function resolveNight(device, { room_id }) {
 async function beginVote(device, { room_id }) {
   await requireHost(room_id, device)
   await resetActed(room_id)
-  await roomRef(room_id).update({ phase: 'vote' })
+  await roomRef(room_id).update({ phase: 'vote', rev: FieldValue.increment(1) })
   return { ok: true }
 }
 
@@ -409,6 +439,7 @@ async function castVote(device, { room_id, target_id }) {
   if (room.phase !== 'vote') throw new Err('ليست مرحلة تصويت.')
   await votesCol(room_id).doc(me.playerId).set({ target_id: target_id ?? null, round: room.round })
   await playersCol(room_id).doc(me.playerId).update({ acted: true })
+  await bump(room_id)
   return { ok: true }
 }
 
@@ -458,10 +489,11 @@ async function resolveVote(device, { room_id }) {
     alive: id === eliminated ? false : players.get(id)?.alive,
   }))
   const win = checkWin(roster)
+  const rev = FieldValue.increment(1)
   if (win.over) {
-    await roomRef(room_id).update({ phase: 'gameover', status: 'ended', winner: win.winner, state: { vote: result } })
+    await roomRef(room_id).update({ phase: 'gameover', status: 'ended', winner: win.winner, state: { vote: result }, rev })
   } else {
-    await roomRef(room_id).update({ phase: 'reveal', state: { vote: result } })
+    await roomRef(room_id).update({ phase: 'reveal', state: { vote: result }, rev })
   }
   return { ok: true, result }
 }
@@ -471,7 +503,7 @@ async function nextRound(device, { room_id }) {
   const room = await getRoom(room_id)
   if (room.status === 'ended') throw new Err('انتهت اللعبة.')
   await resetActed(room_id)
-  await roomRef(room_id).update({ phase: 'night', round: (room.round ?? 1) + 1, state: {} })
+  await roomRef(room_id).update({ phase: 'night', round: (room.round ?? 1) + 1, state: {}, rev: FieldValue.increment(1) })
   return { ok: true }
 }
 

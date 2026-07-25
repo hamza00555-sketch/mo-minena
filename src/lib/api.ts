@@ -62,6 +62,12 @@ export const api = {
   getState(roomId: string) {
     return callGame<GameState>('get_state', { room_id: roomId })
   },
+  // استطلاع خفيف (قراءة واحدة) لاكتشاف التغيّر قبل جلب الحالة الكاملة
+  poll(roomId: string) {
+    return callGame<{ exists: boolean; phase?: Phase; round?: number; status?: string; rev?: number }>('poll', {
+      room_id: roomId,
+    })
+  },
   updateSettings(roomId: string, settings: GameSettings, theme: string) {
     return callGame('update_settings', { room_id: roomId, settings, theme })
   },
