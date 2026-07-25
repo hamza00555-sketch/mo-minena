@@ -182,7 +182,11 @@ export default async function handler(req, res) {
     const out = await route(action, device, p)
     return res.status(200).json(out)
   } catch (e) {
-    const msg = e instanceof Err ? e.message : (e?.message ?? 'خطأ غير متوقع')
+    const raw = String(e?.message ?? '')
+    let msg = e instanceof Err ? e.message : raw || 'خطأ غير متوقع'
+    if (/RESOURCE_EXHAUSTED|Quota exceeded/i.test(raw)) {
+      msg = 'قاعدة البيانات بلغت حصّتها اليومية المجانية مؤقتًا. تتجدّد تلقائيًا خلال ساعات، أو فعّل خطة Blaze في Firebase لإزالة الحدّ.'
+    }
     return res.status(e instanceof Err ? 400 : 500).json({ error: msg })
   }
 }
