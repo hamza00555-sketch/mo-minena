@@ -1,10 +1,22 @@
 // الراوي الصوتي — يستخدم Web Speech API لنطق النصوص العربية عند توفّره.
 // Voice narrator using the browser Web Speech API (Arabic when available).
 
-let enabled = true
+const KEY = 'mo_menna_narrator'
+let enabled = (() => {
+  try {
+    return localStorage.getItem(KEY) !== 'off'
+  } catch {
+    return true
+  }
+})()
 
 export function setNarratorEnabled(v: boolean) {
   enabled = v
+  try {
+    localStorage.setItem(KEY, v ? 'on' : 'off')
+  } catch {
+    /* تجاهل */
+  }
   if (!v && 'speechSynthesis' in window) window.speechSynthesis.cancel()
 }
 

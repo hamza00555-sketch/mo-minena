@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { useGame } from '../state/useGame'
 import { getTheme } from '../game/themes'
 import { logoArt } from '../assets/roleArt'
+import { isNarratorEnabled, setNarratorEnabled, stopNarration } from '../lib/voice'
 import { Lobby } from './phases/Lobby'
 import { RoleReveal } from './phases/RoleReveal'
 import { NightPhase } from './phases/Night'
@@ -92,9 +94,12 @@ function Header({
           />
           <span className="wm">مو مننا</span>
         </div>
-        <span className="badge">
-          {theme.emoji} {theme.name}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <MuteButton />
+          <span className="badge">
+            {theme.emoji} {theme.name}
+          </span>
+        </div>
       </div>
       {room.phase !== 'lobby' && (
         <div className="pill-row" style={{ marginTop: 10 }}>
@@ -104,5 +109,25 @@ function Header({
         </div>
       )}
     </div>
+  )
+}
+
+function MuteButton() {
+  const [on, setOn] = useState(isNarratorEnabled())
+  const toggle = () => {
+    const next = !on
+    setOn(next)
+    setNarratorEnabled(next)
+    if (!next) stopNarration()
+  }
+  return (
+    <button
+      className="icon-btn"
+      onClick={toggle}
+      aria-label={on ? 'كتم الراوي' : 'تشغيل الراوي'}
+      title={on ? 'الراوي يعمل' : 'الراوي مكتوم'}
+    >
+      {on ? '🔊' : '🔇'}
+    </button>
   )
 }

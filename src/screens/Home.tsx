@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { api } from '../lib/api'
 import type { GameSettings } from '../game/types'
 import { mastheadArt } from '../assets/roleArt'
+import { HowToPlay } from './HowToPlay'
+import { Settings } from './Settings'
 
 const NAME_KEY = 'mo_menna_name'
 
@@ -26,6 +28,7 @@ function joinParam(): string {
 export function Home({ onEnter }: { onEnter: (roomId: string) => void }) {
   const initialJoin = joinParam()
   const [tab, setTab] = useState<'create' | 'join'>(initialJoin ? 'join' : 'create')
+  const [overlay, setOverlay] = useState<'help' | 'settings' | null>(null)
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '')
   const [code, setCode] = useState(initialJoin)
   const [busy, setBusy] = useState(false)
@@ -126,10 +129,24 @@ export function Home({ onEnter }: { onEnter: (roomId: string) => void }) {
         </p>
       </div>
 
+      <div className="btn-row" style={{ marginTop: 2 }}>
+        <button className="btn ghost" onClick={() => setOverlay('help')}>
+          كيف تلعب؟ 📖
+        </button>
+        <button className="btn ghost" onClick={() => setOverlay('settings')}>
+          الإعدادات ⚙️
+        </button>
+      </div>
+
       <div className="spacer" />
-      <p className="muted center">
+      <p className="muted center" style={{ marginBottom: 0 }}>
         لعبة استنتاج اجتماعية تُلعب حول الطاولة — التطبيق يتولّى الراوي وتوزيع الأدوار والتصويت.
       </p>
+
+      {overlay === 'help' && <HowToPlay onClose={() => setOverlay(null)} />}
+      {overlay === 'settings' && (
+        <Settings onClose={() => setOverlay(null)} onHelp={() => setOverlay('help')} />
+      )}
     </>
   )
 }
