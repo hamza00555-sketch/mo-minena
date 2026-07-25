@@ -490,3 +490,5 @@ async function getSummary(_device, { room_id }) {
 }
 
 // redeploy: pick up FIREBASE_SERVICE_ACCOUNT env var
+
+// redeploy: env var added
